@@ -100,6 +100,26 @@ describe('GET /events/:slugOrId/tags (e2e)', () => {
     expect(body[0]).toMatchObject({ nome: 'Backend' });
   });
 
+  it('retorna tags pelo slug e consulta o Prisma usando o UUID do evento', async () => {
+    prisma.evento.findFirst.mockResolvedValue(buildEvento());
+    prisma.tag.findMany.mockResolvedValue([buildTag()] as never);
+
+    const response = await request(server).get(
+      '/events/meetup-cafe-bugado/tags',
+    );
+    const body = response.body as ResponseBody[];
+
+    expect(response.status).toBe(200);
+    expect(body).toHaveLength(1);
+    expect(body[0]).toMatchObject({ nome: 'Backend' });
+
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended
+    expect(prisma.tag.findMany).toHaveBeenCalledWith({
+      where: { eventoTags: { some: { evento_id: VALID_UUID } } },
+      orderBy: { nome: 'asc' },
+    });
+  });
+
   it('retorna array vazio quando o evento existe mas não tem tags', async () => {
     prisma.evento.findFirst.mockResolvedValue(buildEvento());
     prisma.tag.findMany.mockResolvedValue([]);
