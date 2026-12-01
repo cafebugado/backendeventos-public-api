@@ -46,7 +46,7 @@ function buildTag() {
   };
 }
 
-describe('GET /events/:eventoId/tags (e2e)', () => {
+describe('GET /events/:slugOrId/tags (e2e)', () => {
   let app: INestApplication;
   let server: Server;
   let prisma: DeepMockProxy<PrismaService>;
@@ -66,9 +66,26 @@ describe('GET /events/:eventoId/tags (e2e)', () => {
 
   it('documenta a rota no Swagger (/docs-json)', async () => {
     const response = await request(server).get('/docs-json');
-    const document = response.body as { paths?: Record<string, unknown> };
+    const document = response.body as {
+      paths?: Record<
+        string,
+        {
+          get?: {
+            parameters?: Array<{ name?: string; description?: string }>;
+          };
+        }
+      >;
+    };
 
-    expect(document.paths).toHaveProperty('/events/{eventoId}/tags');
+    expect(document.paths).toHaveProperty('/events/{slugOrId}/tags');
+    expect(
+      document.paths?.['/events/{slugOrId}/tags']?.get?.parameters,
+    ).toContainEqual(
+      expect.objectContaining({
+        name: 'slugOrId',
+        description: 'Slug ou UUID de um evento publicado',
+      }),
+    );
   });
 
   it('retorna 200 e array de tags quando o evento tem tags', async () => {
