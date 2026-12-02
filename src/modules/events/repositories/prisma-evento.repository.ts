@@ -11,6 +11,7 @@ import {
   EventoFeaturedFields,
   EventoPublicFields,
   EventoRecommendationCandidate,
+  EventoSitemapFields,
   FindPublishedFilters,
   FindUpcomingFilters,
   IEventoRepository,
@@ -28,6 +29,11 @@ const FEATURED_SELECT = {
   horario: true,
   imagem: true,
   created_at: true,
+} satisfies Prisma.EventoSelect;
+
+const SITEMAP_SELECT = {
+  slug: true,
+  updated_at: true,
 } satisfies Prisma.EventoSelect;
 
 /**
@@ -60,6 +66,14 @@ export class PrismaEventoRepository implements IEventoRepository {
       orderBy: { created_at: 'desc' },
       take: limit ?? SAFE_LIST_LIMIT,
       skip: offset,
+    });
+  }
+
+  findSitemap(): Promise<EventoSitemapFields[]> {
+    return this.prisma.evento.findMany({
+      where: { status: 'publicado' },
+      orderBy: { updated_at: 'desc' },
+      select: SITEMAP_SELECT,
     });
   }
 

@@ -13,6 +13,7 @@ import { EventPublicResponseDto } from './dto/event-public-response.dto';
 import { EventFeaturedResponseDto } from './dto/event-featured-response.dto';
 import { EventDetailResponseDto } from './dto/event-detail-response.dto';
 import { EventStatsResponseDto } from './dto/event-stats-response.dto';
+import { EventSitemapResponseDto } from './dto/event-sitemap-response.dto';
 import { ListPublishedQueryDto } from './dto/list-published-query.dto';
 import { ListFeaturedQueryDto } from './dto/list-featured-query.dto';
 import { ListUpcomingQueryDto } from './dto/list-upcoming-query.dto';
@@ -34,6 +35,12 @@ export class EventsController {
     @Query() query: ListPublishedQueryDto,
   ): Promise<EventPublicResponseDto[]> {
     return this.eventsService.getPublished(query);
+  }
+
+  @Get('sitemap')
+  @ApiOkResponse({ type: EventSitemapResponseDto, isArray: true })
+  findSitemap(): Promise<EventSitemapResponseDto[]> {
+    return this.eventsService.getSitemap();
   }
 
   @Get('upcoming')

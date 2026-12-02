@@ -3,6 +3,7 @@ import { EventPublicResponseDto } from './dto/event-public-response.dto';
 import { EventFeaturedResponseDto } from './dto/event-featured-response.dto';
 import { EventDetailResponseDto } from './dto/event-detail-response.dto';
 import { EventStatsResponseDto } from './dto/event-stats-response.dto';
+import { EventSitemapResponseDto } from './dto/event-sitemap-response.dto';
 import { EVENTO_REPOSITORY } from './repositories/evento.repository.interface';
 import type {
   FindPublishedFilters,
@@ -37,6 +38,11 @@ export class EventsService {
   ): Promise<EventPublicResponseDto[]> {
     const eventos = await this.eventoRepository.findPublished(filters);
     return eventos.map((evento) => EventPublicResponseDto.fromEntity(evento));
+  }
+
+  async getSitemap(): Promise<EventSitemapResponseDto[]> {
+    const eventos = await this.eventoRepository.findSitemap();
+    return eventos.map((evento) => EventSitemapResponseDto.fromEntity(evento));
   }
 
   async getUpcoming(

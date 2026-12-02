@@ -79,6 +79,7 @@ describe('EventsService', () => {
   } {
     const repo: Mocked<IEventoRepository> = {
       findPublished: vi.fn(),
+      findSitemap: vi.fn(),
       findFeatured: vi.fn(),
       findUpcoming: vi.fn(),
       findFeaturedByIds: vi.fn(),
@@ -99,6 +100,18 @@ describe('EventsService', () => {
     repo.findPublished.mockResolvedValue([]);
 
     await expect(service.getPublished()).resolves.toEqual([]);
+  });
+
+  it('mapeia os campos do sitemap para o DTO correspondente', async () => {
+    const { service, repo } = createService();
+    const updatedAt = new Date('2026-12-01T09:00:00.000Z');
+    repo.findSitemap.mockResolvedValue([
+      { slug: 'evento-2026', updated_at: updatedAt },
+    ]);
+
+    await expect(service.getSitemap()).resolves.toEqual([
+      { slug: 'evento-2026', updated_at: updatedAt },
+    ]);
   });
 
   it('repassa o objeto de filtros (limit/offset/cidade/modalidade) para o repositório', async () => {

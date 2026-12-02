@@ -1,5 +1,7 @@
 import { Evento } from '@prisma/client';
 
+export type EventoSitemapFields = Pick<Evento, 'slug' | 'updated_at'>;
+
 export type EventoFeaturedFields = Pick<
   Evento,
   | 'id'
@@ -54,6 +56,7 @@ export interface FindPublishedFilters {
 
 export interface IEventoRepository {
   findPublished(filters?: FindPublishedFilters): Promise<Evento[]>;
+  findSitemap(): Promise<EventoSitemapFields[]>;
   findFeatured(limit: number): Promise<EventoFeaturedFields[]>;
   findFeaturedByIds(ids: string[]): Promise<EventoFeaturedFields[]>;
   findUpcoming(

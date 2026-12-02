@@ -122,6 +122,21 @@ describe('PrismaEventoRepository', () => {
     await expect(repo.findPublished()).resolves.toBe(eventos);
   });
 
+  it('busca somente slug e updated_at dos eventos publicados para o sitemap', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.evento.findMany.mockResolvedValue([]);
+    const repo = new PrismaEventoRepository(prisma);
+
+    await repo.findSitemap();
+
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended, não chamada de método real
+    expect(prisma.evento.findMany).toHaveBeenCalledWith({
+      where: { status: 'publicado' },
+      orderBy: { updated_at: 'desc' },
+      select: { slug: true, updated_at: true },
+    });
+  });
+
   describe('findFeatured', () => {
     it('busca eventos publicados, ordenados por created_at desc, com limit informado', async () => {
       const prisma = mockDeep<PrismaService>();

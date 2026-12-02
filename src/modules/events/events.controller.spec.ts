@@ -12,6 +12,7 @@ describe('EventsController', () => {
       Pick<
         EventsService,
         | 'getPublished'
+        | 'getSitemap'
         | 'getFeatured'
         | 'getUpcoming'
         | 'getBySlugOrId'
@@ -26,6 +27,7 @@ describe('EventsController', () => {
       Pick<
         EventsService,
         | 'getPublished'
+        | 'getSitemap'
         | 'getFeatured'
         | 'getUpcoming'
         | 'getBySlugOrId'
@@ -36,6 +38,7 @@ describe('EventsController', () => {
       >
     > = {
       getPublished: vi.fn(),
+      getSitemap: vi.fn(),
       getFeatured: vi.fn(),
       getUpcoming: vi.fn(),
       getBySlugOrId: vi.fn(),
@@ -49,6 +52,15 @@ describe('EventsController', () => {
     );
     return { controller, service };
   }
+
+  it('retorna o array pelo sitemap', async () => {
+    const { controller, service } = createController();
+    const dtos = [{ slug: 'evento-2026', updated_at: new Date() }] as never;
+    service.getSitemap.mockResolvedValue(dtos);
+
+    await expect(controller.findSitemap()).resolves.toBe(dtos);
+    expect(service.getSitemap).toHaveBeenCalledWith();
+  });
 
   it('repassa o objeto de query inteiro (limit/offset/cidade/modalidade) para o EventsService', async () => {
     const { controller, service } = createController();
