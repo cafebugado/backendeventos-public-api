@@ -30,6 +30,8 @@ describe('TagsController', () => {
     } as never;
     service.getEventTagsMap.mockResolvedValue(map);
 
-    await expect(controller.getEventTagsMap()).resolves.toBe(map);
+    await expect(controller.getEventTagsMap({ ids: undefined })).resolves.toBe(
+      map,
+    );
   });
 });
