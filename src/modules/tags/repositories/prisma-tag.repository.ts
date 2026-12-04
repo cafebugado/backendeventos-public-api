@@ -25,13 +25,18 @@ export class PrismaTagRepository implements ITagRepository {
    * por associação: é a consulta que mais trafega dados do banco, e a forma
    * agregada devolve cerca de metade dos bytes para o mesmo resultado.
    */
-  async findEventTagsMap(): Promise<Record<string, Tag[]>> {
+  async findEventTagsMap(ids?: string[]): Promise<Record<string, Tag[]>> {
+    const filtroIds = ids?.length
+      ? Prisma.sql`AND et.evento_id  = ANY(${ids}::uuid[])`
+      : Prisma.empty;
+
     const [rows, tags] = await Promise.all([
       this.prisma.$queryRaw<EventoTagIds[]>(Prisma.sql`
         SELECT et.evento_id, array_agg(et.tag_id) AS tag_ids
         FROM evento_tags et
         JOIN eventos e ON e.id = et.evento_id
         WHERE e.status = 'publicado'
+        ${filtroIds}
         GROUP BY et.evento_id
       `),
       this.prisma.tag.findMany(),

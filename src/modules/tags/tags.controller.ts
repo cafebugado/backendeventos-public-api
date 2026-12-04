@@ -1,10 +1,11 @@
-import { Controller, Get, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Query, UseInterceptors } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { CACHE_TTL } from '../../common/constants/cache-ttl';
 import { CacheTtl } from '../../common/decorators/cache-ttl.decorator';
 import { CacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
 import { TagResponseDto } from './dto/tag-response.dto';
 import { TagsService } from './tags.service';
+import { TagsMapQueryDto } from './dto/tags-map-query.dto';
 
 @ApiTags('tags')
 @Controller()
@@ -24,7 +25,9 @@ export class TagsController {
     description:
       'Mapa de tags por evento — chave é o id do evento, valor é o array de tags. Eventos sem nenhuma tag não aparecem como chave.',
   })
-  getEventTagsMap(): Promise<Record<string, TagResponseDto[]>> {
-    return this.tagsService.getEventTagsMap();
+  getEventTagsMap(
+    @Query() query: TagsMapQueryDto,
+  ): Promise<Record<string, TagResponseDto[]>> {
+    return this.tagsService.getEventTagsMap(query.ids);
   }
 }
