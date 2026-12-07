@@ -46,7 +46,7 @@ function buildTag() {
   };
 }
 
-describe('GET /events/:eventoId/tags (e2e)', () => {
+describe('GET /events/:slugOrId/tags (e2e)', () => {
   let app: INestApplication;
   let server: Server;
   let prisma: DeepMockProxy<PrismaService>;
@@ -66,9 +66,26 @@ describe('GET /events/:eventoId/tags (e2e)', () => {
 
   it('documenta a rota no Swagger (/docs-json)', async () => {
     const response = await request(server).get('/docs-json');
-    const document = response.body as { paths?: Record<string, unknown> };
+    const document = response.body as {
+      paths?: Record<
+        string,
+        {
+          get?: {
+            parameters?: Array<{ name?: string; description?: string }>;
+          };
+        }
+      >;
+    };
 
-    expect(document.paths).toHaveProperty('/events/{eventoId}/tags');
+    expect(document.paths).toHaveProperty('/events/{slugOrId}/tags');
+    expect(
+      document.paths?.['/events/{slugOrId}/tags']?.get?.parameters,
+    ).toContainEqual(
+      expect.objectContaining({
+        name: 'slugOrId',
+        description: 'Slug ou UUID de um evento publicado',
+      }),
+    );
   });
 
   it('retorna 200 e array de tags quando o evento tem tags', async () => {
@@ -81,6 +98,26 @@ describe('GET /events/:eventoId/tags (e2e)', () => {
     expect(response.status).toBe(200);
     expect(body).toHaveLength(1);
     expect(body[0]).toMatchObject({ nome: 'Backend' });
+  });
+
+  it('retorna tags pelo slug e consulta o Prisma usando o UUID do evento', async () => {
+    prisma.evento.findFirst.mockResolvedValue(buildEvento());
+    prisma.tag.findMany.mockResolvedValue([buildTag()] as never);
+
+    const response = await request(server).get(
+      '/events/meetup-cafe-bugado/tags',
+    );
+    const body = response.body as ResponseBody[];
+
+    expect(response.status).toBe(200);
+    expect(body).toHaveLength(1);
+    expect(body[0]).toMatchObject({ nome: 'Backend' });
+
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended
+    expect(prisma.tag.findMany).toHaveBeenCalledWith({
+      where: { eventoTags: { some: { evento_id: VALID_UUID } } },
+      orderBy: { nome: 'asc' },
+    });
   });
 
   it('retorna array vazio quando o evento existe mas não tem tags', async () => {
