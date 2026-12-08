@@ -27,13 +27,14 @@ function buildContext(
   controller: AnyController,
   handlerName: string,
   setHeader: Mock,
+  removeHeader: Mock = vi.fn(),
 ): ExecutionContext {
   const prototype = controller.prototype as Record<string, () => void>;
   return {
     getClass: () => controller,
     getHandler: () => prototype[handlerName],
     switchToHttp: () => ({
-      getResponse: () => ({ setHeader }),
+      getResponse: () => ({ setHeader, removeHeader }),
     }),
   } as unknown as ExecutionContext;
 }
@@ -41,6 +42,25 @@ function buildContext(
 describe('CacheControlInterceptor', () => {
   const interceptor = new CacheControlInterceptor(new Reflector());
   const next: CallHandler = { handle: () => of([{ id: '1' }]) };
+
+  it('remove os headers de Rate Limit das respostas cacheáveis', async () => {
+    const setHeader = vi.fn();
+    const removeHeader = vi.fn();
+
+    const context = buildContext(
+      SemDeclaracaoController,
+      'rota',
+      setHeader,
+      removeHeader,
+    );
+
+    await firstValueFrom(interceptor.intercept(context, next));
+
+    expect(removeHeader).toHaveBeenCalledTimes(3);
+    expect(removeHeader).toHaveBeenCalledWith('X-RateLimit-Limit');
+    expect(removeHeader).toHaveBeenCalledWith('X-RateLimit-Remaining');
+    expect(removeHeader).toHaveBeenCalledWith('X-RateLimit-Reset');
+  });
 
   it('usa a janela padrão quando a rota não declara @CacheTtl', async () => {
     const setHeader = vi.fn();
