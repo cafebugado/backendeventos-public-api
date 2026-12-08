@@ -2,7 +2,7 @@ import { Tag } from '@prisma/client';
 
 export interface ITagRepository {
   findAll(): Promise<Tag[]>;
-  findEventTagsMap(): Promise<Record<string, Tag[]>>;
+  findEventTagsMap: (ids?: string[]) => Promise<Record<string, Tag[]>>;
   findTagsForEvento(eventoId: string): Promise<Tag[]>;
 }
 

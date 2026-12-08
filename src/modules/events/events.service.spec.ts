@@ -677,7 +677,7 @@ describe('EventsService', () => {
       expect(mocks.repo.findFeaturedByIds).toHaveBeenCalledWith(['e2', 'e3']);
       // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() em interface, não é um método de classe real
       expect(mocks.repo.findPublished).not.toHaveBeenCalled();
-      // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() em interface, não é um método de classe real
+
       expect(mocks.tagRepo.findEventTagsMap).not.toHaveBeenCalled();
     });
 

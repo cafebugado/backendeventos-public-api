@@ -15,12 +15,17 @@ export class TagsService {
     return tags.map((tag) => TagResponseDto.fromEntity(tag));
   }
 
-  async getEventTagsMap(): Promise<Record<string, TagResponseDto[]>> {
-    const map = await this.tagRepository.findEventTagsMap();
+  async getEventTagsMap(
+    ids?: string[],
+  ): Promise<Record<string, TagResponseDto[]>> {
+    const map = await this.tagRepository.findEventTagsMap(ids);
+
     const result: Record<string, TagResponseDto[]> = {};
+
     for (const [eventoId, tags] of Object.entries(map)) {
       result[eventoId] = tags.map((tag) => TagResponseDto.fromEntity(tag));
     }
+
     return result;
   }
 }
