@@ -72,6 +72,13 @@ updates:
       # writer 9. O `npm run check:release-notes` do CI confirma.
       - dependency-name: "conventional-changelog-conventionalcommits"
         versions: [">=10.0.0"]
+      # O chokidar só está declarado para o npm 10 e o 11 gerarem o mesmo lock
+      # (ver README e #110). Ele deve acompanhar a versão que o @nestjs/cli usa
+      # (5.0.0 até o 12.0.15): o 6 deixa o lock fora de sincronia no npm ci
+      # (#120). Liberar quando o @nestjs/cli usar o @angular-devkit 22.3+, que
+      # pede o chokidar ^6.
+      - dependency-name: "chokidar"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore"
       include: "scope"
