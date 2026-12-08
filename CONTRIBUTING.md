@@ -290,3 +290,16 @@ se o PR não vier de `development` ou de uma branch `hotfix/*`.
 Um workflow separado (`CodeQL`) roda análise estática de segurança em todo
 push/PR para `production`/`development` e semanalmente — não bloqueia PRs,
 mas gera alertas na aba **Security** do repositório.
+
+## Regras de merge
+
+| Branch | Aprovações | Checks obrigatórios | Como entra |
+|---|---|---|---|
+| `development` | **1** (de outra pessoa; push novo invalida a aprovação) | `lint`, `build`, `unit-tests`, `e2e-tests`, `pr-title` | **squash** |
+| `production` | **1 do CODEOWNER** (push novo invalida a aprovação) | os de `development` + `verify-pr-source` | **merge commit**, nunca squash |
+
+Nas duas, a branch precisa estar atualizada com a base, as conversas do review
+precisam estar resolvidas, e as regras valem também para administradores.
+
+PRs de quem não é colaborador só rodam os workflows depois que um
+colaborador aprovar a execução.
