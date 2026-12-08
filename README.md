@@ -182,3 +182,62 @@ manual de `auth.*` na role somente-leitura).
 Este repositório não importa nenhum arquivo, pacote ou configuração de
 `D:\backendeventos`. A única coisa compartilhada é o banco de dados Postgres do Supabase
 (schema `public`), acessado com uma role diferente e exclusivamente para leitura.
+
+
+## Rate Limiting
+
+A API utiliza duas camadas de proteção contra excesso de requisições:
+
+### Vercel Firewall (proteção principal)
+
+A estratégia de proteção da API prevê duas camadas:
+
+- Vercel Firewall: proteção principal por IP, configurada no painel da Vercel.
+- NestJS ThrottlerGuard: proteção complementar, já implementada na aplicação.
+
+> **Status:** a configuração do Firewall depende dos responsáveis pela infraestrutura.
+> Os valores definitivos da regra devem ser registrados após sua publicação.
+
+**Limitação regional:** os contadores de Rate Limit da Vercel
+são mantidos por região. Portanto, requisições do mesmo IP
+distribuídas entre diferentes regiões podem ultrapassar o
+limite configurado quando consideradas em conjunto.
+
+O Firewall, portanto, não garante um contador global
+rigorosamente compartilhado entre todas as regiões.
+
+Caso esse nível de compartilhamento seja necessário,
+deve-se avaliar uma solução de armazenamento externo,
+como Redis/Upstash.
+
+### NestJS ThrottlerGuard (proteção complementar)
+
+A API mantém o `ThrottlerGuard` como segunda camada de proteção.
+
+Configuração em `src/app.module.ts`:
+
+- Janela: 60 segundos (`ttl: 60_000`).
+- Limite: 60 requisições por janela.
+- Aplicação: global, por meio de `APP_GUARD`.
+
+O armazenamento padrão do Throttler utiliza memória local da instância. Portanto, seus contadores não são compartilhados entre instâncias serverless.
+
+Essa camada permanece como proteção complementar ao Firewall da Vercel.
+
+### Headers de Rate Limit e cache HTTP
+
+O Throttler gera automaticamente os headers:
+
+- `X-RateLimit-Limit`
+- `X-RateLimit-Remaining`
+- `X-RateLimit-Reset`
+
+Como as respostas cacheáveis podem ser armazenadas pela CDN, esses valores podem ficar desatualizados e ser reutilizados em requisições posteriores.
+
+Para evitar esse comportamento, o `CacheControlInterceptor` remove esses três headers das respostas que recebem configuração de cache público.
+
+O header `Cache-Control` permanece inalterado, preservando a estratégia de cache HTTP da API.
+
+Ja o header `Retry-After` não é removido pelo interceptor
+e permanece disponível nas respostas HTTP 429, permitindo
+que o cliente saiba quando pode tentar novamente.
