@@ -16,6 +16,12 @@ export function buildCacheControl(ttl: CacheTtlOptions): string {
   return `public, max-age=${ttl.maxAge}, stale-while-revalidate=${ttl.staleWhileRevalidate}`;
 }
 
+const RATE_LIMIT_HEADERS = [
+  'X-RateLimit-Limit',
+  'X-RateLimit-Remaining',
+  'X-RateLimit-Reset',
+] as const;
+
 @Injectable()
 export class CacheControlInterceptor implements NestInterceptor {
   constructor(private readonly reflector: Reflector) {}
@@ -31,6 +37,10 @@ export class CacheControlInterceptor implements NestInterceptor {
 
     return next.handle().pipe(
       tap(() => {
+        for (const header of RATE_LIMIT_HEADERS) {
+          response.removeHeader(header);
+        }
+
         response.setHeader('Cache-Control', cacheControl);
       }),
     );

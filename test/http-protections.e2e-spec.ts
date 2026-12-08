@@ -44,6 +44,20 @@ describe('Compressão das respostas (e2e)', () => {
     prisma.tag.findMany.mockResolvedValue(buildTags(40));
   });
 
+  it('não envia headers de Rate Limit nas respostas cacheáveis', async () => {
+    const res = await request(server)
+      .get('/tags')
+      .set('X-Forwarded-For', '203.0.113.12');
+
+    expect(res.status).toBe(200);
+
+    expect(res.headers['cache-control']).toContain('public');
+
+    expect(res.headers['x-ratelimit-limit']).toBeUndefined();
+    expect(res.headers['x-ratelimit-remaining']).toBeUndefined();
+    expect(res.headers['x-ratelimit-reset']).toBeUndefined();
+  });
+
   it('comprime com gzip quando o cliente aceita', async () => {
     const res = await request(server)
       .get('/tags')
