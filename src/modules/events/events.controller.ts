@@ -1,10 +1,18 @@
-import { Controller, Get, Param, Query, UseInterceptors } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  Res,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CACHE_TTL } from '../../common/constants/cache-ttl';
 import { CacheTtl } from '../../common/decorators/cache-ttl.decorator';
 import { CacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
@@ -27,13 +35,26 @@ export class EventsController {
   constructor(private readonly eventsService: EventsService) {}
 
   @Get('published')
-  @ApiOkResponse({ type: EventPublicResponseDto, isArray: true })
+  @ApiOkResponse({
+    type: EventPublicResponseDto,
+    isArray: true,
+    headers: {
+      'X-Total-Count': {
+        description:
+          'Total de eventos publicados que atendem aos filtros, ignorando limit e offset.',
+        schema: { type: 'integer' },
+      },
+    },
+  })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'offset', required: false, type: Number })
-  findPublished(
+  async findPublished(
     @Query() query: ListPublishedQueryDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<EventPublicResponseDto[]> {
-    return this.eventsService.getPublished(query);
+    const { items, total } = await this.eventsService.getPublished(query);
+    res.setHeader('X-Total-Count', String(total));
+    return items;
   }
 
   @Get('upcoming')
