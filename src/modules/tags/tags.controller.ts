@@ -1,5 +1,6 @@
-import { Controller, Get, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Res, UseInterceptors } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CACHE_TTL } from '../../common/constants/cache-ttl';
 import { CacheTtl } from '../../common/decorators/cache-ttl.decorator';
 import { CacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
@@ -14,9 +15,22 @@ export class TagsController {
   constructor(private readonly tagsService: TagsService) {}
 
   @Get('tags')
-  @ApiOkResponse({ type: TagResponseDto, isArray: true })
-  findAll(): Promise<TagResponseDto[]> {
-    return this.tagsService.findAll();
+  @ApiOkResponse({
+    type: TagResponseDto,
+    isArray: true,
+    headers: {
+      'X-Total-Count': {
+        description: 'Total real de tags cadastradas.',
+        schema: { type: 'integer' },
+      },
+    },
+  })
+  async findAll(
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<TagResponseDto[]> {
+    const { items, total } = await this.tagsService.findAll();
+    res.setHeader('X-Total-Count', String(total));
+    return items;
   }
 
   @Get('events/tags-map')

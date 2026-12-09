@@ -89,6 +89,7 @@ describe('EventsService', () => {
     };
     const tagRepo: Mocked<ITagRepository> = {
       findAll: vi.fn(),
+      countAll: vi.fn(),
       findEventTagsMap: vi.fn(),
       findTagsForEvento: vi.fn(),
     };
