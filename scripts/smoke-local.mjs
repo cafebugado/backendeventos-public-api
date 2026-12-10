@@ -79,10 +79,42 @@ check(
   'detail',
 );
 check((await get('/events/stats/public')).status === 200, 'stats/public');
-check(list((await get(`/events/${REACT_ID}/tags`)).body).length === 2, 'tags do evento');
+const tagsById = await get(`/events/${REACT_ID}/tags`);
+const tagsByIdList = list(tagsById.body);
+check(tagsById.status === 200 && tagsByIdList.length === 2, 'tags do evento por id');
+
+const tagsBySlug = await get('/events/meetup-react-exemplo/tags');
+const tagsBySlugList = list(tagsBySlug.body);
 check(
-  list((await get(`/events/${REACT_ID}/recommended`)).body).length > 0,
-  'recommended devolve eventos',
+  tagsBySlug.status === 200 &&
+    tagsBySlugList.length === 2 &&
+    JSON.stringify(tagsBySlugList) === JSON.stringify(tagsByIdList),
+  'tags do evento por slug (mesmas tags do id)',
+);
+check(
+  (await get('/events/rascunho-nao-deve-aparecer/tags')).status === 404,
+  'tags de rascunho por slug responde 404',
+);
+
+const recById = await get(`/events/${REACT_ID}/recommended`);
+const recByIdList = list(recById.body);
+check(
+  recById.status === 200 && recByIdList.length > 0,
+  'recommended por id devolve eventos',
+);
+
+const recBySlug = await get('/events/meetup-react-exemplo/recommended');
+const recBySlugList = list(recBySlug.body);
+check(
+  recBySlug.status === 200 &&
+    recBySlugList.length > 0 &&
+    JSON.stringify(recBySlugList.map((e) => e.id)) ===
+      JSON.stringify(recByIdList.map((e) => e.id)),
+  'recommended por slug devolve os mesmos eventos do id',
+);
+check(
+  (await get('/events/rascunho-nao-deve-aparecer/recommended')).status === 404,
+  'recommended de rascunho por slug responde 404',
 );
 check(list((await get('/tags')).body).length === 6, 'tags: 6');
 check(
