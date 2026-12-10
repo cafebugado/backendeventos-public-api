@@ -16,6 +16,8 @@ export function buildCacheControl(ttl: CacheTtlOptions): string {
   return `public, max-age=${ttl.maxAge}, stale-while-revalidate=${ttl.staleWhileRevalidate}`;
 }
 
+// Os nomes correspondem ao throttler padrão, sem nome.
+// Throttlers nomeados podem gerar headers com sufixos adicionais.
 const RATE_LIMIT_HEADERS = [
   'X-RateLimit-Limit',
   'X-RateLimit-Remaining',
