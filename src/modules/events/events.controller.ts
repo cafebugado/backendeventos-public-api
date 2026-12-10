@@ -103,16 +103,20 @@ export class EventsController {
     return this.eventsService.getEventTags(slugOrId);
   }
 
-  @Get(':id/recommended')
+  @Get(':slugOrId/recommended')
   @ApiOkResponse({ type: EventFeaturedResponseDto, isArray: true })
+  @ApiParam({
+    name: 'slugOrId',
+    description: 'Slug ou UUID de um evento publicado',
+  })
   @ApiNotFoundResponse({
     description: 'Evento não encontrado ou não publicado',
   })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   findRecommended(
-    @Param('id') id: string,
+    @Param('slugOrId') slugOrId: string,
     @Query('limit', ParseOptionalIntPipe) limit?: number,
   ): Promise<EventFeaturedResponseDto[]> {
-    return this.eventsService.getRecommended(id, limit);
+    return this.eventsService.getRecommended(slugOrId, limit);
   }
 }

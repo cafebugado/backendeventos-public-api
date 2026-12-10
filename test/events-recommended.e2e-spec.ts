@@ -45,7 +45,7 @@ function buildEvento(overrides: Partial<Evento> = {}): Evento {
   };
 }
 
-describe('GET /events/:id/recommended (e2e)', () => {
+describe('GET /events/:slugOrId/recommended (e2e)', () => {
   let app: INestApplication;
   let server: Server;
   let prisma: DeepMockProxy<PrismaService>;
@@ -88,9 +88,46 @@ describe('GET /events/:id/recommended (e2e)', () => {
 
   it('documenta a rota no Swagger (/docs-json)', async () => {
     const response = await request(server).get('/docs-json');
-    const document = response.body as { paths?: Record<string, unknown> };
+    const document = response.body as {
+      paths?: Record<
+        string,
+        {
+          get?: {
+            parameters?: Array<{ name?: string; description?: string }>;
+          };
+        }
+      >;
+    };
 
-    expect(document.paths).toHaveProperty('/events/{id}/recommended');
+    expect(document.paths).toHaveProperty('/events/{slugOrId}/recommended');
+    expect(
+      document.paths?.['/events/{slugOrId}/recommended']?.get?.parameters,
+    ).toContainEqual(
+      expect.objectContaining({
+        name: 'slugOrId',
+        description: 'Slug ou UUID de um evento publicado',
+      }),
+    );
+  });
+
+  it('aceita slug na rota e exclui o próprio evento pelo UUID resolvido', async () => {
+    const current = buildEvento();
+    const other = buildEvento({
+      id: '22222222-2222-2222-2222-222222222222',
+      slug: 'evento-2',
+      data_evento: daysFromNow(2),
+    });
+    prisma.evento.findFirst.mockResolvedValue(current);
+    mockCandidates([other]);
+
+    const response = await request(server).get(
+      '/events/meetup-cafe-bugado/recommended',
+    );
+    const body = response.body as ResponseBody[];
+
+    expect(response.status).toBe(200);
+    expect(body).toHaveLength(1);
+    expect(body[0]).toMatchObject({ slug: 'evento-2' });
   });
 
   it('retorna 404 quando o evento não existe/não está publicado', async () => {
