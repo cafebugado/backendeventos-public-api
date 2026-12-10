@@ -177,38 +177,16 @@ aproveitado pela CDN da Vercel. A janela é declarada por controller ou por rota
 Veja `SPRINT.md` para o roadmap completo (Sprint 5: galeria, ainda bloqueado por um GRANT
 manual de `auth.*` na role somente-leitura).
 
-## Independência de `D:\backendeventos`
-
-Este repositório não importa nenhum arquivo, pacote ou configuração de
-`D:\backendeventos`. A única coisa compartilhada é o banco de dados Postgres do Supabase
-(schema `public`), acessado com uma role diferente e exclusivamente para leitura.
-
-
 ## Rate Limiting
 
-A API utiliza duas camadas de proteção contra excesso de requisições:
+A estratégia de rate limiting da API prevê duas camadas de proteção:
 
-### Vercel Firewall (proteção principal)
+1. **Vercel Firewall:** camada principal planejada, com limite de requisições por IP. Sua configuração ainda está pendente.
+2. **NestJS ThrottlerGuard:** camada complementar atualmente ativa, com limite de 60 requisições por minuto por instância.
 
-A estratégia de proteção da API prevê duas camadas:
+### Vercel Firewall (proteção principal planejada)
 
-- Vercel Firewall: proteção principal por IP, configurada no painel da Vercel.
-- NestJS ThrottlerGuard: proteção complementar, já implementada na aplicação.
-
-> **Status:** a configuração do Firewall depende dos responsáveis pela infraestrutura.
-> Os valores definitivos da regra devem ser registrados após sua publicação.
-
-**Limitação regional:** os contadores de Rate Limit da Vercel
-são mantidos por região. Portanto, requisições do mesmo IP
-distribuídas entre diferentes regiões podem ultrapassar o
-limite configurado quando consideradas em conjunto.
-
-O Firewall, portanto, não garante um contador global
-rigorosamente compartilhado entre todas as regiões.
-
-Caso esse nível de compartilhamento seja necessário,
-deve-se avaliar uma solução de armazenamento externo,
-como Redis/Upstash.
+A regra deverá ser configurada no painel da Vercel para aplicar rate limiting por IP ao domínio da API.
 
 ### NestJS ThrottlerGuard (proteção complementar)
 
@@ -238,6 +216,10 @@ Para evitar esse comportamento, o `CacheControlInterceptor` remove esses três h
 
 O header `Cache-Control` permanece inalterado, preservando a estratégia de cache HTTP da API.
 
-Ja o header `Retry-After` não é removido pelo interceptor
-e permanece disponível nas respostas HTTP 429, permitindo
-que o cliente saiba quando pode tentar novamente.
+Já o header `Retry-After` não é removido pelo interceptor e permanece disponível nas respostas HTTP 429, permitindo que o cliente saiba quando pode tentar novamente.
+
+## Independência de `D:\backendeventos`
+
+Este repositório não importa nenhum arquivo, pacote ou configuração de
+`D:\backendeventos`. A única coisa compartilhada é o banco de dados Postgres do Supabase
+(schema `public`), acessado com uma role diferente e exclusivamente para leitura.
