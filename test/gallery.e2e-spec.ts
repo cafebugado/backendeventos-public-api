@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import { INestApplication } from '@nestjs/common';
 import { DeepMockProxy } from 'vitest-mock-extended';
 import request from 'supertest';
+import { MAX_PHOTOS_PER_ALBUM } from '../src/common/constants/pagination';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp } from './test-app.helper';
 import { GaleriaAlbumWithRelations } from '../src/modules/gallery/repositories/gallery.repository.interface';
@@ -63,6 +64,8 @@ describe('GET /gallery/albums/public (e2e)', () => {
 
   beforeEach(() => {
     prisma.galeriaAlbum.findMany.mockReset();
+    prisma.galeriaAlbum.count.mockReset();
+    prisma.galeriaAlbum.count.mockResolvedValue(0);
     prisma.userProfile.findMany.mockReset();
   });
 
@@ -121,7 +124,7 @@ describe('GET /gallery/albums/public (e2e)', () => {
     });
   });
 
-  it('nenhum campo interno (evento_id, comunidade_id, created_by, uploaded_by, storage_path) vaza no payload', async () => {
+  it('nenhum campo interno (evento_id, comunidade_id, created_by, uploaded_by, storage_path, fotos_truncadas) vaza no payload', async () => {
     prisma.galeriaAlbum.findMany.mockResolvedValue([buildAlbumRow()] as never);
     prisma.userProfile.findMany.mockResolvedValue([buildProfileRow()] as never);
 
@@ -132,6 +135,7 @@ describe('GET /gallery/albums/public (e2e)', () => {
     expect(first).not.toHaveProperty('evento_id');
     expect(first).not.toHaveProperty('comunidade_id');
     expect(first).not.toHaveProperty('created_by');
+    expect(first).not.toHaveProperty('fotos_truncadas');
     expect(foto).not.toHaveProperty('uploaded_by');
     expect(foto).not.toHaveProperty('storage_path');
   });
@@ -157,5 +161,58 @@ describe('GET /gallery/albums/public (e2e)', () => {
     expect(response.headers['cache-control']).toBe(
       'public, max-age=300, stale-while-revalidate=3600',
     );
+  });
+
+  it('devolve X-Total-Count com o total real de álbuns e o expõe no CORS', async () => {
+    prisma.galeriaAlbum.findMany.mockResolvedValue([buildAlbumRow()] as never);
+    prisma.galeriaAlbum.count.mockResolvedValue(250);
+    prisma.userProfile.findMany.mockResolvedValue([buildProfileRow()] as never);
+
+    const response = await request(server)
+      .get('/gallery/albums/public')
+      .set('Origin', 'http://localhost:3000');
+
+    expect(response.status).toBe(200);
+    expect(response.headers['x-total-count']).toBe('250');
+    expect(response.headers['access-control-expose-headers']).toContain(
+      'X-Total-Count',
+    );
+    expect(response.body).toHaveLength(1);
+  });
+
+  it('pede ao banco no máximo MAX_PHOTOS_PER_ALBUM + 1 fotos por álbum', async () => {
+    prisma.galeriaAlbum.findMany.mockResolvedValue([] as never);
+    prisma.userProfile.findMany.mockResolvedValue([]);
+
+    await request(server).get('/gallery/albums/public');
+
+    const [query] = prisma.galeriaAlbum.findMany.mock.calls[0] as unknown as [
+      { select: { fotos: { take: number } } },
+    ];
+    expect(query.select.fotos.take).toBe(MAX_PHOTOS_PER_ALBUM + 1);
+  });
+
+  it('limita as fotos de cada álbum a MAX_PHOTOS_PER_ALBUM no payload', async () => {
+    const fotos = Array.from(
+      { length: MAX_PHOTOS_PER_ALBUM + 1 },
+      (_, index) => ({
+        id: `foto-${index}`,
+        url: `https://example.com/${index}.png`,
+        legenda: null,
+        ordem: index,
+        uploaded_by: null,
+        created_at: new Date('2026-02-10T01:00:00.000Z'),
+      }),
+    );
+    prisma.galeriaAlbum.findMany.mockResolvedValue([
+      buildAlbumRow({ fotos }),
+    ] as never);
+    prisma.userProfile.findMany.mockResolvedValue([]);
+
+    const response = await request(server).get('/gallery/albums/public');
+    const [first] = response.body as ResponseBody[];
+
+    expect(response.status).toBe(200);
+    expect(first.fotos as ResponseBody[]).toHaveLength(MAX_PHOTOS_PER_ALBUM);
   });
 });

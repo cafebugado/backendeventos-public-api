@@ -1,11 +1,26 @@
 import { mockDeep } from 'vitest-mock-extended';
-import { SAFE_LIST_LIMIT } from '../../../common/constants/pagination';
+import {
+  MAX_PHOTOS_PER_ALBUM,
+  SAFE_LIST_LIMIT,
+} from '../../../common/constants/pagination';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { PrismaGalleryRepository } from './prisma-gallery.repository';
 
+/** Linhas de foto mínimas, no formato cru que o Prisma devolve. */
+function buildFotos(quantidade: number) {
+  return Array.from({ length: quantidade }, (_, index) => ({
+    id: `foto-${index}`,
+    url: `https://example.com/${index}.png`,
+    legenda: null,
+    ordem: index,
+    uploaded_by: null,
+    created_at: new Date('2026-02-01T00:00:00.000Z'),
+  }));
+}
+
 describe('PrismaGalleryRepository', () => {
   describe('findAlbumsPublic', () => {
-    it('busca álbuns ordenados por created_at desc, com select otimizado e fotos ordenadas no banco', async () => {
+    it('busca álbuns ordenados por created_at desc, com select otimizado e no máximo MAX+1 fotos ordenadas no banco', async () => {
       const prisma = mockDeep<PrismaService>();
       prisma.galeriaAlbum.findMany.mockResolvedValue([]);
       const repo = new PrismaGalleryRepository(prisma);
@@ -24,6 +39,7 @@ describe('PrismaGalleryRepository', () => {
           comunidade: { select: { nome: true } },
           fotos: {
             orderBy: [{ ordem: 'asc' }, { created_at: 'asc' }],
+            take: MAX_PHOTOS_PER_ALBUM + 1,
             select: {
               id: true,
               url: true,
@@ -42,6 +58,7 @@ describe('PrismaGalleryRepository', () => {
       const albums = [
         {
           id: '1',
+          fotos: [],
           evento: {
             nome: 'Evento X',
             data_evento: '01/01/2030',
@@ -65,6 +82,7 @@ describe('PrismaGalleryRepository', () => {
       const albums = [
         {
           id: '1',
+          fotos: [],
           evento: {
             nome: 'Evento Rascunho',
             data_evento: '01/01/2030',
@@ -82,13 +100,86 @@ describe('PrismaGalleryRepository', () => {
 
     it('mantém evento nulo quando o álbum não tem evento vinculado', async () => {
       const prisma = mockDeep<PrismaService>();
-      const albums = [{ id: '1', evento: null }] as never;
+      const albums = [{ id: '1', fotos: [], evento: null }] as never;
       prisma.galeriaAlbum.findMany.mockResolvedValue(albums);
       const repo = new PrismaGalleryRepository(prisma);
 
       const result = await repo.findAlbumsPublic();
 
       expect(result[0].evento).toBeNull();
+    });
+
+    it('não corta nem marca o álbum que tem exatamente MAX_PHOTOS_PER_ALBUM fotos', async () => {
+      const prisma = mockDeep<PrismaService>();
+      const albums = [
+        { id: '1', evento: null, fotos: buildFotos(MAX_PHOTOS_PER_ALBUM) },
+      ] as never;
+      prisma.galeriaAlbum.findMany.mockResolvedValue(albums);
+      const repo = new PrismaGalleryRepository(prisma);
+
+      const [album] = await repo.findAlbumsPublic();
+
+      expect(album.fotos).toHaveLength(MAX_PHOTOS_PER_ALBUM);
+      expect(album.fotos_truncadas).toBe(false);
+    });
+
+    it('corta em MAX_PHOTOS_PER_ALBUM e marca o álbum quando vem uma foto a mais', async () => {
+      const prisma = mockDeep<PrismaService>();
+      const albums = [
+        {
+          id: '1',
+          evento: null,
+          fotos: buildFotos(MAX_PHOTOS_PER_ALBUM + 1),
+        },
+      ] as never;
+      prisma.galeriaAlbum.findMany.mockResolvedValue(albums);
+      const repo = new PrismaGalleryRepository(prisma);
+
+      const [album] = await repo.findAlbumsPublic();
+
+      expect(album.fotos).toHaveLength(MAX_PHOTOS_PER_ALBUM);
+      expect(album.fotos_truncadas).toBe(true);
+      // mantém as primeiras (a de ordem mais baixa), descarta a sobressalente
+      expect(album.fotos[0].id).toBe('foto-0');
+      expect(album.fotos.at(-1)?.id).toBe(`foto-${MAX_PHOTOS_PER_ALBUM - 1}`);
+    });
+
+    it('marca só o álbum que passou do limite, não os outros', async () => {
+      const prisma = mockDeep<PrismaService>();
+      const albums = [
+        { id: '1', evento: null, fotos: buildFotos(MAX_PHOTOS_PER_ALBUM + 1) },
+        { id: '2', evento: null, fotos: buildFotos(2) },
+      ] as never;
+      prisma.galeriaAlbum.findMany.mockResolvedValue(albums);
+      const repo = new PrismaGalleryRepository(prisma);
+
+      const result = await repo.findAlbumsPublic();
+
+      expect(result.map((album) => album.fotos_truncadas)).toEqual([
+        true,
+        false,
+      ]);
+    });
+  });
+
+  describe('countAlbumsPublic', () => {
+    it('conta todos os álbuns, sem filtro nem teto', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.galeriaAlbum.count.mockResolvedValue(0);
+      const repo = new PrismaGalleryRepository(prisma);
+
+      await repo.countAlbumsPublic();
+
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended, não chamada de método real
+      expect(prisma.galeriaAlbum.count).toHaveBeenCalledWith();
+    });
+
+    it('retorna o total resolvido pelo Prisma', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.galeriaAlbum.count.mockResolvedValue(250);
+      const repo = new PrismaGalleryRepository(prisma);
+
+      await expect(repo.countAlbumsPublic()).resolves.toBe(250);
     });
   });
 
