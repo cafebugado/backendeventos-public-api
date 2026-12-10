@@ -69,7 +69,7 @@ describe('GET /events/upcoming (e2e)', () => {
     expect(body.map((evento) => evento.id)).toEqual(['a', 'b']);
   });
 
-  it('não é capturada pelas rotas com parâmetro (/events/:id/...)', async () => {
+  it('não é capturada pelas rotas com parâmetro (/events/:slugOrId/...)', async () => {
     prisma.$queryRaw.mockResolvedValue([]);
 
     const response = await request(server).get('/events/upcoming');

@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
 
 /**
  * Valida um único query param inteiro opcional sem precisar de um DTO
- * completo. Em uso em GET /events/:id/recommended?limit= (events.controller.ts).
+ * completo. Em uso em GET /events/:slugOrId/recommended?limit= (events.controller.ts).
  * /events/published valida limit/offset via ListPublishedQueryDto, não este pipe.
  */
 @Injectable()

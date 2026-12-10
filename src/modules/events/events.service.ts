@@ -95,12 +95,12 @@ export class EventsService {
   }
 
   async getRecommended(
-    eventoId: string,
+    slugOrId: string,
     limit = 3,
   ): Promise<EventFeaturedResponseDto[]> {
-    const currentEvent = await this.eventoRepository.findBySlugOrId(eventoId);
+    const currentEvent = await this.eventoRepository.findBySlugOrId(slugOrId);
     if (!currentEvent) {
-      throw new NotFoundException(`Evento '${eventoId}' não encontrado`);
+      throw new NotFoundException(`Evento '${slugOrId}' não encontrado`);
     }
 
     const today = todayInSaoPaulo();

@@ -138,7 +138,7 @@ describe('EventsController', () => {
     await expect(controller.findEventTags('evento-1')).resolves.toBe(dtos);
   });
 
-  it('repassa id e limit para o EventsService.getRecommended', async () => {
+  it('repassa slugOrId e limit para o EventsService.getRecommended', async () => {
     const { controller, service } = createController();
     service.getRecommended.mockResolvedValue([]);
 
