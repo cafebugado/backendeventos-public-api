@@ -52,8 +52,10 @@ export function configureApp(app: INestApplication): void {
     }),
   );
   app.use(compression());
+
   app.enableCors({
     origin: configService.get('app.corsOrigins', { infer: true }),
+    exposedHeaders: ['X-Total-Count'],
   });
 
   app.useGlobalPipes(
@@ -78,6 +80,7 @@ export function configureApp(app: INestApplication): void {
   const swaggerPassword = configService.get('app.swaggerPassword', {
     infer: true,
   });
+
   if (swaggerUser && swaggerPassword) {
     app.use(
       ['/docs', '/docs-json'],
@@ -93,7 +96,9 @@ export function configureApp(app: INestApplication): void {
     )
     .setVersion('1.0')
     .build();
+
   const document = SwaggerModule.createDocument(app, swaggerConfig);
+
   SwaggerModule.setup('docs', app, document, {
     customCssUrl: `${SWAGGER_UI_CDN_BASE}/swagger-ui.css`,
     customJs: [

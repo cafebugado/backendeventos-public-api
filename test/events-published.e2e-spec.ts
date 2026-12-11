@@ -48,6 +48,8 @@ describe('GET /events/published (e2e)', () => {
 
   beforeEach(() => {
     prisma.evento.findMany.mockReset();
+    prisma.evento.count.mockReset();
+    prisma.evento.count.mockResolvedValue(0);
   });
 
   it('documenta GET /events/published no Swagger (/docs-json)', async () => {
@@ -195,6 +197,47 @@ describe('GET /events/published (e2e)', () => {
 
     expect(response.headers['access-control-allow-origin']).toBe(
       'http://localhost:3000',
+    );
+  });
+
+  it('devolve X-Total-Count com o total real, mesmo com limit menor', async () => {
+    prisma.evento.findMany.mockResolvedValue([buildEvento()]);
+    prisma.evento.count.mockResolvedValue(663);
+
+    const response = await request(server).get('/events/published?limit=1');
+    const body = response.body as EventResponseBody[];
+
+    expect(response.status).toBe(200);
+    expect(response.headers['x-total-count']).toBe('663');
+    expect(body).toHaveLength(1);
+  });
+
+  it('conta o total com os mesmos filtros da listagem', async () => {
+    prisma.evento.findMany.mockResolvedValue([buildEvento()]);
+    prisma.evento.count.mockResolvedValue(6);
+
+    await request(server)
+      .get('/events/published?cidade=S%C3%A3o%20Paulo&limit=1&offset=3')
+      .expect(200);
+
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended
+    expect(prisma.evento.count).toHaveBeenCalledWith({
+      where: {
+        status: 'publicado',
+        cidade: { equals: 'São Paulo', mode: 'insensitive' },
+      },
+    });
+  });
+
+  it('expõe X-Total-Count no CORS para o navegador conseguir ler', async () => {
+    prisma.evento.findMany.mockResolvedValue([]);
+
+    const response = await request(server)
+      .get('/events/published')
+      .set('Origin', 'http://localhost:3000');
+
+    expect(response.headers['access-control-expose-headers']).toContain(
+      'X-Total-Count',
     );
   });
 });

@@ -47,19 +47,38 @@ const DATA_EVENTO_SORT_KEY = Prisma.sql`substr(data_evento, 7, 4) || substr(data
 export class PrismaEventoRepository implements IEventoRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Filtro único usado por `findPublished` e `countPublishedByFilters`.
+   * Manter os dois no mesmo lugar garante que o total (X-Total-Count) nunca
+   * diverge da listagem.
+   */
+  private buildPublishedWhere(
+    filters: FindPublishedFilters = {},
+  ): Prisma.EventoWhereInput {
+    const { cidade, modalidade } = filters;
+    return {
+      status: 'publicado',
+      ...(cidade && { cidade: { equals: cidade, mode: 'insensitive' } }),
+      ...(modalidade && {
+        modalidade: { equals: modalidade, mode: 'insensitive' },
+      }),
+    };
+  }
+
   findPublished(filters: FindPublishedFilters = {}): Promise<Evento[]> {
-    const { cidade, modalidade, limit, offset } = filters;
+    const { limit, offset } = filters;
     return this.prisma.evento.findMany({
-      where: {
-        status: 'publicado',
-        ...(cidade && { cidade: { equals: cidade, mode: 'insensitive' } }),
-        ...(modalidade && {
-          modalidade: { equals: modalidade, mode: 'insensitive' },
-        }),
-      },
+      where: this.buildPublishedWhere(filters),
       orderBy: { created_at: 'desc' },
       take: limit ?? SAFE_LIST_LIMIT,
       skip: offset,
+    });
+  }
+
+  /** Total de publicados que atendem aos filtros, ignorando limit/offset. */
+  countPublishedByFilters(filters: FindPublishedFilters = {}): Promise<number> {
+    return this.prisma.evento.count({
+      where: this.buildPublishedWhere(filters),
     });
   }
 

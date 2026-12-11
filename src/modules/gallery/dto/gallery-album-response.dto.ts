@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { UserProfile } from '@prisma/client';
+import { MAX_PHOTOS_PER_ALBUM } from '../../../common/constants/pagination';
 import { GaleriaAlbumWithRelations } from '../repositories/gallery.repository.interface';
 import { GalleryFotoResponseDto } from './gallery-foto-response.dto';
 import { resolveProfileName } from './resolve-profile-name';
@@ -27,7 +28,11 @@ export class GalleryAlbumResponseDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   created_at!: Date | null;
 
-  @ApiProperty({ type: GalleryFotoResponseDto, isArray: true })
+  @ApiProperty({
+    type: GalleryFotoResponseDto,
+    isArray: true,
+    description: `No máximo ${MAX_PHOTOS_PER_ALBUM} fotos por álbum (as primeiras, por ordem).`,
+  })
   fotos!: GalleryFotoResponseDto[];
 
   static from(

@@ -1,4 +1,5 @@
-import type { Mocked } from 'vitest';
+import type { Mocked, MockInstance } from 'vitest';
+import { Logger } from '@nestjs/common';
 import { UserProfile } from '@prisma/client';
 import { GalleryService } from './gallery.service';
 import {
@@ -16,6 +17,7 @@ function buildAlbum(
     evento: { nome: 'Meetup Café Bugado', data_evento: '20/02/2026' },
     comunidade: { nome: 'Café Bugado' },
     fotos: [],
+    fotos_truncadas: false,
     ...overrides,
   };
 }
@@ -36,18 +38,34 @@ describe('GalleryService', () => {
   } {
     const repo: Mocked<IGalleryRepository> = {
       findAlbumsPublic: vi.fn(),
+      countAlbumsPublic: vi.fn(),
       findUserProfilesByIds: vi.fn(),
     };
     return { service: new GalleryService(repo), repo };
   }
 
   describe('getPublicAlbums', () => {
-    it('retorna array vazio sem erro quando não há álbuns', async () => {
+    // Silencia o Logger.warn e permite verificar se ele foi (ou não) chamado.
+    let warn: MockInstance;
+    beforeEach(() => {
+      warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      warn.mockRestore();
+    });
+
+    it('retorna lista vazia e total 0 sem erro quando não há álbuns', async () => {
       const { service, repo } = createService();
       repo.findAlbumsPublic.mockResolvedValue([]);
+      repo.countAlbumsPublic.mockResolvedValue(0);
       repo.findUserProfilesByIds.mockResolvedValue([]);
 
-      await expect(service.getPublicAlbums()).resolves.toEqual([]);
+      await expect(service.getPublicAlbums()).resolves.toEqual({
+        items: [],
+        total: 0,
+      });
       // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest, não chamada de método real
       expect(repo.findUserProfilesByIds).toHaveBeenCalledWith([]);
     });
@@ -68,9 +86,12 @@ describe('GalleryService', () => {
           ],
         }),
       ]);
+      repo.countAlbumsPublic.mockResolvedValue(1);
       repo.findUserProfilesByIds.mockResolvedValue([]);
 
-      const [result] = await service.getPublicAlbums();
+      const {
+        items: [result],
+      } = await service.getPublicAlbums();
 
       expect(result.evento_nome).toBe('Meetup Café Bugado');
       expect(result.evento_data).toBe('20/02/2026');
@@ -96,9 +117,12 @@ describe('GalleryService', () => {
           ],
         }),
       ]);
+      repo.countAlbumsPublic.mockResolvedValue(1);
       repo.findUserProfilesByIds.mockResolvedValue([buildProfile()]);
 
-      const [result] = await service.getPublicAlbums();
+      const {
+        items: [result],
+      } = await service.getPublicAlbums();
 
       // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest, não chamada de método real
       expect(repo.findUserProfilesByIds).toHaveBeenCalledWith(['user-1']);
@@ -111,18 +135,22 @@ describe('GalleryService', () => {
       repo.findAlbumsPublic.mockResolvedValue([
         buildAlbum({ created_by: 'user-sem-profile' }),
       ]);
+      repo.countAlbumsPublic.mockResolvedValue(1);
       repo.findUserProfilesByIds.mockResolvedValue([]);
 
-      const [result] = await service.getPublicAlbums();
+      const {
+        items: [result],
+      } = await service.getPublicAlbums();
 
       expect(result.created_by_nome).toBeNull();
     });
 
-    it('não vaza evento_id/comunidade_id/created_by/uploaded_by/storage_path no DTO', async () => {
+    it('não vaza evento_id/comunidade_id/created_by/uploaded_by/storage_path/fotos_truncadas no DTO', async () => {
       const { service, repo } = createService();
       repo.findAlbumsPublic.mockResolvedValue([
         buildAlbum({
           created_by: 'user-1',
+          fotos_truncadas: true,
           fotos: [
             {
               id: 'foto-1',
@@ -135,15 +163,73 @@ describe('GalleryService', () => {
           ],
         }),
       ]);
+      repo.countAlbumsPublic.mockResolvedValue(1);
       repo.findUserProfilesByIds.mockResolvedValue([buildProfile()]);
 
-      const [result] = await service.getPublicAlbums();
+      const {
+        items: [result],
+      } = await service.getPublicAlbums();
 
       expect(result).not.toHaveProperty('evento_id');
       expect(result).not.toHaveProperty('comunidade_id');
       expect(result).not.toHaveProperty('created_by');
+      expect(result).not.toHaveProperty('fotos_truncadas');
       expect(result.fotos[0]).not.toHaveProperty('uploaded_by');
       expect(result.fotos[0]).not.toHaveProperty('storage_path');
+    });
+
+    it('devolve o total real de álbuns do repositório, mesmo quando a lista é menor', async () => {
+      const { service, repo } = createService();
+      repo.findAlbumsPublic.mockResolvedValue([buildAlbum()]);
+      repo.countAlbumsPublic.mockResolvedValue(250);
+      repo.findUserProfilesByIds.mockResolvedValue([]);
+
+      const { items, total } = await service.getPublicAlbums();
+
+      expect(items).toHaveLength(1);
+      expect(total).toBe(250);
+    });
+
+    it('avisa no log quando o teto deixa álbuns de fora', async () => {
+      const { service, repo } = createService();
+      repo.findAlbumsPublic.mockResolvedValue([buildAlbum()]);
+      repo.countAlbumsPublic.mockResolvedValue(250);
+      repo.findUserProfilesByIds.mockResolvedValue([]);
+
+      await service.getPublicAlbums();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('SAFE_LIST_LIMIT'),
+      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('250'));
+    });
+
+    it('avisa no log quando algum álbum teve as fotos limitadas', async () => {
+      const { service, repo } = createService();
+      repo.findAlbumsPublic.mockResolvedValue([
+        buildAlbum({ id: 'a1', fotos_truncadas: true }),
+        buildAlbum({ id: 'a2', fotos_truncadas: true }),
+        buildAlbum({ id: 'a3', fotos_truncadas: false }),
+      ]);
+      repo.countAlbumsPublic.mockResolvedValue(3);
+      repo.findUserProfilesByIds.mockResolvedValue([]);
+
+      await service.getPublicAlbums();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('2 álbum'));
+    });
+
+    it('não avisa quando o total cabe no teto e nenhum álbum foi cortado', async () => {
+      const { service, repo } = createService();
+      repo.findAlbumsPublic.mockResolvedValue([buildAlbum()]);
+      repo.countAlbumsPublic.mockResolvedValue(100);
+      repo.findUserProfilesByIds.mockResolvedValue([]);
+
+      await service.getPublicAlbums();
+
+      expect(warn).not.toHaveBeenCalled();
     });
   });
 });

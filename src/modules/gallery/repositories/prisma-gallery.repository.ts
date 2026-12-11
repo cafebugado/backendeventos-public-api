@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { UserProfile } from '@prisma/client';
-import { SAFE_LIST_LIMIT } from '../../../common/constants/pagination';
+import {
+  MAX_PHOTOS_PER_ALBUM,
+  SAFE_LIST_LIMIT,
+} from '../../../common/constants/pagination';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
   GaleriaAlbumWithRelations,
@@ -23,6 +26,8 @@ export class PrismaGalleryRepository implements IGalleryRepository {
         comunidade: { select: { nome: true } },
         fotos: {
           orderBy: [{ ordem: 'asc' }, { created_at: 'asc' }],
+          // Uma foto a mais que o limite: se ela vier, o álbum foi cortado.
+          take: MAX_PHOTOS_PER_ALBUM + 1,
           select: {
             id: true,
             url: true,
@@ -40,11 +45,18 @@ export class PrismaGalleryRepository implements IGalleryRepository {
     // ainda não publicado não deve vazar nome/data via galeria pública.
     return albums.map((album) => ({
       ...album,
+      fotos: album.fotos.slice(0, MAX_PHOTOS_PER_ALBUM),
+      fotos_truncadas: album.fotos.length > MAX_PHOTOS_PER_ALBUM,
       evento:
         album.evento?.status === 'publicado'
           ? { nome: album.evento.nome, data_evento: album.evento.data_evento }
           : null,
     }));
+  }
+
+  /** Total real de álbuns, sem o teto aplicado em `findAlbumsPublic`. */
+  countAlbumsPublic(): Promise<number> {
+    return this.prisma.galeriaAlbum.count();
   }
 
   findUserProfilesByIds(userIds: string[]): Promise<UserProfile[]> {

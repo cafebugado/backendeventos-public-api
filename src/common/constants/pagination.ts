@@ -6,6 +6,14 @@
 export const SAFE_LIST_LIMIT = 100;
 
 /**
+ * Máximo de fotos devolvidas por álbum em `GET /gallery/albums/public`.
+ * Sem esse teto, o payload era "até 100 álbuns × todas as fotos de cada um".
+ * Quando um álbum tem mais fotos que isso, só as primeiras (por `ordem`) são
+ * devolvidas e o servidor registra um aviso no log (ver issue #37).
+ */
+export const MAX_PHOTOS_PER_ALBUM = 30;
+
+/**
  * Teto de `GET /events/upcoming`. Maior que o das demais listagens porque o
  * frontend precisa de todos os eventos futuros de uma vez para filtrar e
  * paginar no client (ver issue #34).

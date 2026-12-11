@@ -54,6 +54,7 @@ export interface FindPublishedFilters {
 
 export interface IEventoRepository {
   findPublished(filters?: FindPublishedFilters): Promise<Evento[]>;
+  countPublishedByFilters(filters?: FindPublishedFilters): Promise<number>;
   findFeatured(limit: number): Promise<EventoFeaturedFields[]>;
   findFeaturedByIds(ids: string[]): Promise<EventoFeaturedFields[]>;
   findUpcoming(

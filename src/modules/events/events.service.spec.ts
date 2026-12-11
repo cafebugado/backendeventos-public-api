@@ -1,5 +1,5 @@
-import type { Mocked } from 'vitest';
-import { NotFoundException } from '@nestjs/common';
+import type { Mocked, MockInstance } from 'vitest';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { Evento, Tag } from '@prisma/client';
 import {
   EventoFeaturedFields,
@@ -79,6 +79,7 @@ describe('EventsService', () => {
   } {
     const repo: Mocked<IEventoRepository> = {
       findPublished: vi.fn(),
+      countPublishedByFilters: vi.fn(),
       findFeatured: vi.fn(),
       findUpcoming: vi.fn(),
       findFeaturedByIds: vi.fn(),
@@ -88,69 +89,146 @@ describe('EventsService', () => {
     };
     const tagRepo: Mocked<ITagRepository> = {
       findAll: vi.fn(),
+      countAll: vi.fn(),
       findEventTagsMap: vi.fn(),
       findTagsForEvento: vi.fn(),
     };
     return { service: new EventsService(repo, tagRepo), repo, tagRepo };
   }
 
-  it('retorna array vazio sem erro quando não há eventos publicados', async () => {
-    const { service, repo } = createService();
-    repo.findPublished.mockResolvedValue([]);
-
-    await expect(service.getPublished()).resolves.toEqual([]);
-  });
-
-  it('repassa o objeto de filtros (limit/offset/cidade/modalidade) para o repositório', async () => {
-    const { service, repo } = createService();
-    repo.findPublished.mockResolvedValue([]);
-
-    await service.getPublished({
-      limit: 5,
-      offset: 10,
-      cidade: 'São Paulo',
-      modalidade: 'Online',
+  describe('getPublished', () => {
+    // Silencia o Logger.warn e permite verificar se ele foi (ou não) chamado.
+    let warn: MockInstance;
+    beforeEach(() => {
+      warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      warn.mockRestore();
     });
 
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() em interface, não é um método de classe real
-    expect(repo.findPublished).toHaveBeenCalledWith({
-      limit: 5,
-      offset: 10,
-      cidade: 'São Paulo',
-      modalidade: 'Online',
+    it('retorna lista vazia e total 0 sem erro quando não há eventos publicados', async () => {
+      const { service, repo } = createService();
+      repo.findPublished.mockResolvedValue([]);
+      repo.countPublishedByFilters.mockResolvedValue(0);
+
+      await expect(service.getPublished()).resolves.toEqual({
+        items: [],
+        total: 0,
+      });
     });
-  });
 
-  it('funciona sem nenhum filtro informado', async () => {
-    const { service, repo } = createService();
-    repo.findPublished.mockResolvedValue([]);
+    it('repassa o objeto de filtros para a listagem e para a contagem', async () => {
+      const { service, repo } = createService();
+      repo.findPublished.mockResolvedValue([]);
+      repo.countPublishedByFilters.mockResolvedValue(0);
+      const filters = {
+        limit: 5,
+        offset: 10,
+        cidade: 'São Paulo',
+        modalidade: 'Online',
+      };
 
-    await service.getPublished();
+      await service.getPublished(filters);
 
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() em interface, não é um método de classe real
-    expect(repo.findPublished).toHaveBeenCalledWith(undefined);
-  });
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() em interface, não é um método de classe real
+      expect(repo.findPublished).toHaveBeenCalledWith(filters);
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() em interface, não é um método de classe real
+      expect(repo.countPublishedByFilters).toHaveBeenCalledWith(filters);
+    });
 
-  it('mapeia cada entidade para o DTO público, omitindo campos internos', async () => {
-    const { service, repo } = createService();
-    repo.findPublished.mockResolvedValue([
-      buildEvento({
-        status: 'rascunho',
-        motivo_recusa: 'x',
-        created_by: 'uuid-autor',
-      }),
-    ]);
+    it('funciona sem nenhum filtro informado', async () => {
+      const { service, repo } = createService();
+      repo.findPublished.mockResolvedValue([]);
+      repo.countPublishedByFilters.mockResolvedValue(0);
 
-    const result = await service.getPublished();
+      await service.getPublished();
 
-    expect(result).toHaveLength(1);
-    expect(result[0]).not.toHaveProperty('status');
-    expect(result[0]).not.toHaveProperty('created_by');
-    expect(result[0]).not.toHaveProperty('motivo_recusa');
-    expect(result[0]).toMatchObject({
-      id: '11111111-1111-1111-1111-111111111111',
-      slug: 'meetup-cafe-bugado',
-      nome: 'Meetup Café Bugado',
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() em interface, não é um método de classe real
+      expect(repo.findPublished).toHaveBeenCalledWith(undefined);
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() em interface, não é um método de classe real
+      expect(repo.countPublishedByFilters).toHaveBeenCalledWith(undefined);
+    });
+
+    it('mapeia cada entidade para o DTO público, omitindo campos internos', async () => {
+      const { service, repo } = createService();
+      repo.findPublished.mockResolvedValue([
+        buildEvento({
+          status: 'rascunho',
+          motivo_recusa: 'x',
+          created_by: 'uuid-autor',
+        }),
+      ]);
+      repo.countPublishedByFilters.mockResolvedValue(1);
+
+      const { items } = await service.getPublished();
+
+      expect(items).toHaveLength(1);
+      expect(items[0]).not.toHaveProperty('status');
+      expect(items[0]).not.toHaveProperty('created_by');
+      expect(items[0]).not.toHaveProperty('motivo_recusa');
+      expect(items[0]).toMatchObject({
+        id: '11111111-1111-1111-1111-111111111111',
+        slug: 'meetup-cafe-bugado',
+        nome: 'Meetup Café Bugado',
+      });
+    });
+
+    it('devolve o total real do repositório, mesmo quando a página é menor', async () => {
+      const { service, repo } = createService();
+      repo.findPublished.mockResolvedValue([buildEvento()]);
+      repo.countPublishedByFilters.mockResolvedValue(17);
+
+      const result = await service.getPublished({ limit: 1 });
+
+      expect(result.items).toHaveLength(1);
+      expect(result.total).toBe(17);
+    });
+
+    it('avisa no log quando o teto padrão deixa eventos de fora', async () => {
+      const { service, repo } = createService();
+      repo.findPublished.mockResolvedValue([buildEvento()]);
+      repo.countPublishedByFilters.mockResolvedValue(663);
+
+      await service.getPublished();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('SAFE_LIST_LIMIT'),
+      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('663'));
+    });
+
+    it('não avisa quando o total cabe no teto', async () => {
+      const { service, repo } = createService();
+      repo.findPublished.mockResolvedValue([buildEvento()]);
+      repo.countPublishedByFilters.mockResolvedValue(100);
+
+      await service.getPublished();
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('não avisa quando o consumidor pediu um limit explícito', async () => {
+      const { service, repo } = createService();
+      repo.findPublished.mockResolvedValue([buildEvento()]);
+      repo.countPublishedByFilters.mockResolvedValue(663);
+
+      await service.getPublished({ limit: 10 });
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('não avisa quando o offset já chega ao fim da lista', async () => {
+      const { service, repo } = createService();
+      repo.findPublished.mockResolvedValue([buildEvento()]);
+      repo.countPublishedByFilters.mockResolvedValue(663);
+
+      // restam 63 eventos depois do offset, e isso cabe no teto de 100
+      await service.getPublished({ offset: 600 });
+
+      expect(warn).not.toHaveBeenCalled();
     });
   });
 

@@ -1,5 +1,6 @@
-import { Controller, Get, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Res, UseInterceptors } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CACHE_TTL } from '../../common/constants/cache-ttl';
 import { CacheTtl } from '../../common/decorators/cache-ttl.decorator';
 import { CacheControlInterceptor } from '../../common/interceptors/cache-control.interceptor';
@@ -14,8 +15,21 @@ export class ContributorsController {
   constructor(private readonly contributorsService: ContributorsService) {}
 
   @Get()
-  @ApiOkResponse({ type: ContributorResponseDto, isArray: true })
-  findAll(): Promise<ContributorResponseDto[]> {
-    return this.contributorsService.findAll();
+  @ApiOkResponse({
+    type: ContributorResponseDto,
+    isArray: true,
+    headers: {
+      'X-Total-Count': {
+        description: 'Total real de contribuintes cadastrados.',
+        schema: { type: 'integer' },
+      },
+    },
+  })
+  async findAll(
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ContributorResponseDto[]> {
+    const { items, total } = await this.contributorsService.findAll();
+    res.setHeader('X-Total-Count', String(total));
+    return items;
   }
 }

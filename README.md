@@ -184,6 +184,21 @@ Erros saem sempre no mesmo envelope, montado pelo `HttpExceptionFilter`:
 (`forbidNonWhitelisted`). Detalhes de cada rota, regras e exemplos na
 [wiki › Endpoints da API](https://github.com/cafebugado/backendeventos-public-api/wiki/Endpoints-da-API).
 
+### Header `X-Total-Count` e tetos de listagem
+
+As listagens abaixo respondem com o header `X-Total-Count`, com o **total real** de itens, mesmo quando a resposta foi cortada pelo teto de segurança (`SAFE_LIST_LIMIT` = 100) ou por `?limit`. O corpo da resposta não muda. O header está liberado no CORS (`Access-Control-Expose-Headers`), então o frontend consegue lê-lo.
+
+| Rota | `X-Total-Count` |
+|---|---|
+| `GET /events/published` | Total que atende a `?cidade=` e `?modalidade=`, ignorando `limit` e `offset` |
+| `GET /tags` | Total de tags |
+| `GET /contributors` | Total de contribuintes |
+| `GET /gallery/albums/public` | Total de álbuns |
+
+Para saber se a lista veio incompleta, compare o `X-Total-Count` com o tamanho do array recebido. Quando o teto corta uma listagem, o servidor também registra um `warn` no log.
+
+`GET /gallery/albums/public` devolve no máximo **30 fotos por álbum** (`MAX_PHOTOS_PER_ALBUM`), as primeiras por `ordem`.
+
 ### Cache HTTP
 
 As rotas de dados respondem com `Cache-Control: public, max-age=<fresco>, stale-while-revalidate=<janela>`,
