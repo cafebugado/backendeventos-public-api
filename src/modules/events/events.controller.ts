@@ -9,6 +9,7 @@ import {
 import {
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiParam,
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
@@ -108,15 +109,19 @@ export class EventsController {
     return this.eventsService.getStats();
   }
 
-  @Get(':eventoId/tags')
+  @Get(':slugOrId/tags')
   @ApiOkResponse({ type: TagResponseDto, isArray: true })
+  @ApiParam({
+    name: 'slugOrId',
+    description: 'Slug ou UUID de um evento publicado',
+  })
   @ApiNotFoundResponse({
     description: 'Evento não encontrado ou não publicado',
   })
   findEventTags(
-    @Param('eventoId') eventoId: string,
+    @Param('slugOrId') slugOrId: string,
   ): Promise<TagResponseDto[]> {
-    return this.eventsService.getEventTags(eventoId);
+    return this.eventsService.getEventTags(slugOrId);
   }
 
   @Get(':id/recommended')

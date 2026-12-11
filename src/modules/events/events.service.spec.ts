@@ -348,6 +348,19 @@ describe('EventsService', () => {
       );
     });
 
+    it('busca as tags pelo id do evento resolvido a partir do slug', async () => {
+      const { service, repo, tagRepo } = createService();
+      repo.findBySlugOrId.mockResolvedValue(buildEvento());
+      tagRepo.findTagsForEvento.mockResolvedValue([]);
+
+      await service.getEventTags('meetup-cafe-bugado');
+
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- vi.fn() em interface, não é um método de classe real
+      expect(tagRepo.findTagsForEvento).toHaveBeenCalledWith(
+        '11111111-1111-1111-1111-111111111111',
+      );
+    });
+
     it('retorna array vazio quando o evento não tem nenhuma tag', async () => {
       const { service, repo, tagRepo } = createService();
       repo.findBySlugOrId.mockResolvedValue(buildEvento());

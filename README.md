@@ -1,11 +1,19 @@
 # backendeventos-public-api
 
 API pública, **somente-leitura**, dos eventos do Café Bugado. Implementada em Node.js/NestJS,
-consumida exclusivamente pelo frontend `E:\agendas_eventos`.
+consumida exclusivamente pelo frontend [`cafebugado/eventos`](https://github.com/cafebugado/eventos)
+(<https://eventos.cafebugado.com.br>).
 
-Este projeto é **independente** de `D:\backendeventos` (a API Python/FastAPI que concentra
-CRUD, autenticação e RBAC). Os dois projetos leem do **mesmo Postgres do Supabase**, mas com
-credenciais diferentes: `D:\backendeventos` usa uma credencial privilegiada (bypass RLS),
+- **Produção:** <https://v3.api.eventoscafebugado.cafebugado.com.br> (Swagger em
+  [`/docs`](https://v3.api.eventoscafebugado.cafebugado.com.br/docs)).
+- **Documentação detalhada:** [Wiki](https://github.com/cafebugado/backendeventos-public-api/wiki)
+  (arquitetura, endpoints, segurança, CI/CD) e [CONTRIBUTING.md](CONTRIBUTING.md) (fluxo de
+  branches, commits, releases e ambiente local).
+
+Este projeto é **independente** de [`cafebugado/eventosBackend`](https://github.com/cafebugado/eventosBackend)
+(a API Python/FastAPI que concentra CRUD, autenticação e RBAC). Os dois projetos leem do
+**mesmo Postgres do Supabase**, mas com credenciais diferentes: a API Python usa uma
+credencial privilegiada (bypass RLS),
 enquanto este projeto usa uma **role dedicada somente-leitura** (`public_api_readonly`) —
 nunca escreve no banco, nem por engano. Isso é garantido em duas camadas independentes:
 
@@ -43,7 +51,10 @@ de decorators de que a injeção de dependências do Nest precisa.
 `@angular-devkit`, que declara o `chokidar@^5` como dependência **opcional**. O npm 11 (usado
 pelo Dependabot e por quem tem npm novo) deixa esse pacote fora do lockfile, e o `npm ci` do
 npm 10 (o do Node 22, usado no CI) recusa o lock. Declarando o `chokidar@^5` explicitamente,
-o npm 10 e o npm 11 geram **o mesmo** lockfile. Não remova.
+o npm 10 e o npm 11 geram **o mesmo** lockfile. Não remova. Ele precisa ficar na **mesma
+versão** que o `@nestjs/cli` usa (hoje `5.0.0`): o chokidar 6 deixou o lock fora de
+sincronia no `npm ci` (#120), e por isso o Dependabot ignora as majors dele (#135). Liberar
+quando o `@nestjs/cli` passar a usar o `@angular-devkit` 22.3+, que pede o `chokidar@^6`.
 
 ### Nota sobre a versão do Prisma
 
@@ -69,12 +80,16 @@ Controller (NestJS) -> Service (regra de negócio) -> Repository (interface + im
 - `src/prisma`: `PrismaService`/`PrismaModule` (módulo global, conecta/desconecta com o
   ciclo de vida da aplicação).
 - `src/common`: filtro global de exceções, interceptors (`Cache-Control`, logging de
-  requisições) e pipes reservados para sprints futuras.
+  requisições), o decorator `@CacheTtl`, o pipe `ParseOptionalIntPipe`, o middleware de
+  Basic Auth do Swagger, constantes (tetos de listagem e janelas de cache) e o parse de
+  datas `DD/MM/YYYY`.
 - `src/modules/health`: `GET /health`, executa `SELECT 1` via Prisma.
-- `src/modules/events`: feature `GET /events/published` — repository por trás de uma
-  interface (`IEventoRepository`, token de injeção via `Symbol`) para permitir troca/mock
-  sem tocar no service; DTO de resposta mapeado campo-a-campo (nunca expõe `status`,
-  `created_by` ou `motivo_recusa`, campos internos de moderação do FastAPI).
+- `src/modules/events`, `tags`, `contributors` e `gallery`: um módulo por domínio, todos no
+  mesmo padrão. O repository fica por trás de uma interface (ex.: `IEventoRepository`,
+  token de injeção via `Symbol`) para permitir troca/mock sem tocar no service. Os DTOs de
+  resposta são mapeados campo a campo e nunca expõem campos internos (`status`,
+  `created_by`, `motivo_recusa`, `storage_path` etc.). O teste de contrato
+  (`test/contract.spec.ts`) trava isso.
 
 ## Configuração
 
@@ -134,32 +149,40 @@ Detalhes do banco local, comandos e solução de problemas: veja
 ## Testes
 
 ```bash
-npm run test       # unitários (mockam Prisma — não dependem de rede/credenciais)
-npm run test:e2e   # e2e + teste de contrato (Prisma mockado via overrideProvider)
-npm run test:cov   # cobertura, com gate de 80% para modules/events
-npm run lint
+npm run test         # unitários (mockam Prisma — não dependem de rede/credenciais)
+npm run test:e2e     # e2e + teste de contrato (Prisma mockado via overrideProvider)
+npm run test:cov     # cobertura, com gate de 80% em events, tags, contributors e gallery
+npm run lint:check   # ESLint sem --fix, como no CI (`npm run lint` corrige o que der)
 ```
 
 Todos os testes (unitários e e2e) usam um `PrismaService` mockado (`vitest-mock-extended`) —
 rodam completos sem exigir conexão real ao Supabase. Para testar contra um Postgres de
 verdade, use o banco local: `npm run db:up`, `npm run start:dev` e, em outro terminal,
-`npm run test:smoke`.
+`npm run test:smoke`. Se o smoke reclamar de `upcoming` (menos eventos futuros que o
+esperado), o banco local é antigo e as datas do seed já passaram: rode `npm run db:reset`.
 
 ## Endpoints implementados
 
 | Método | Rota | Descrição |
 |---|---|---|
 | `GET` | `/health` | Verifica a aplicação e a conexão com o banco (`SELECT 1`). |
-| `GET` | `/events/published` | Eventos com `status = 'publicado'`, ordenados por `created_at DESC`. Aceita `?limit=1-100`, `?offset=>=0`, `?cidade=` e `?modalidade=` (ambos case-insensitive), todos opcionais e combináveis. DTO completo (16 campos de apresentação + metadados). |
-| `GET` | `/events/featured` | Os últimos eventos cadastrados (`status = 'publicado'`, ordenados por `created_at DESC`). Aceita `?limit=1-10`, default `3`. DTO **enxuto** — só `id, slug, nome, descricao, data_evento, horario, imagem, created_at`, os únicos campos que o card de destaque da home (`E:\agendas_eventos`) lê. Feito pra ser o mais rápido possível: usa `select` do Prisma pra não trazer colunas que não vão ser usadas. |
+| `GET` | `/events/published` | Eventos com `status = 'publicado'`, ordenados por `created_at DESC`. Aceita `?limit=1-100` (se omitido, teto de 100), `?offset=>=0`, `?cidade=` e `?modalidade=` (ambos case-insensitive), todos opcionais e combináveis. DTO completo (16 campos de apresentação + metadados). |
+| `GET` | `/events/featured` | Os últimos eventos cadastrados (`status = 'publicado'`, ordenados por `created_at DESC`). Aceita `?limit=1-10`, default `3`. DTO **enxuto** — só `id, slug, nome, descricao, data_evento, horario, imagem, created_at`, os únicos campos que o card de destaque da home do frontend lê. Feito pra ser o mais rápido possível: usa `select` do Prisma pra não trazer colunas que não vão ser usadas. |
 | `GET` | `/events/slug/:slugOrId` | Busca um evento único por `slug` **ou** `id` (UUID), com `status = 'publicado'`. 404 se não existir ou não estiver publicado. DTO completo, igual ao de `/events/published`. Alimenta a página de detalhe (`/eventos/[slug]`) do frontend. |
 | `GET` | `/events/slug/:slugOrId/detail` | Endpoint agregado: evento (mesmo DTO de `/events/slug/:slugOrId`) + tags num único payload `{ evento, tags }`, evitando 2 round-trips sequenciais na página de detalhe. Falha isolada no lookup de tags não derruba a resposta (retorna `tags: []` e loga). Não substitui os endpoints individuais. |
-| `GET` | `/events/:eventoId/tags` | Tags de um evento específico. 404 se o evento não existir ou não estiver publicado (mesmo padrão de `/events/slug/:slugOrId`). |
+| `GET` | `/events/:slugOrId/tags` | Tags de um evento específico, buscado por `slug` **ou** `id` (UUID). 404 se o evento não existir ou não estiver publicado (mesmo padrão de `/events/slug/:slugOrId`). |
+| `GET` | `/events/stats/public` | `{ totalEventos }`: quantidade de eventos com `status = 'publicado'`. |
 | `GET` | `/events/upcoming` | Eventos publicados com data de hoje em diante (fuso de Brasília), ordenados por data e horário. Aceita `?limit=1-500` (default `500`) e `?offset`. DTO completo, igual ao de `/events/published`. Eventos com `data_evento` fora do formato `DD/MM/YYYY` são ignorados. Feito para a página `/eventos` do frontend buscar tudo em uma chamada. |
 | `GET` | `/events/:id/recommended` | Até `?limit=1-10` (default `3`) eventos publicados e futuros, excluindo o próprio, ordenados por `(tag em comum, mesma semana ISO, dias até o evento)`. DTO enxuto, igual ao de `/events/featured`. |
 | `GET` | `/tags` | Todas as tags, ordenadas por `nome` (`id, nome, cor`). |
 | `GET` | `/events/tags-map` | Objeto `{ [eventoId]: Tag[] }` só para eventos publicados — usado pela Home, `/eventos` e `/favoritos` do frontend pra não precisar de 1 chamada por evento. |
 | `GET` | `/contributors` | Todos os contribuidores, ordenados por `nome` (`id, nome, avatar_url, github_url, linkedin_url, portfolio_url`). Omite `github_username`/`created_at`/`updated_at` — existem na tabela, mas nenhum consumidor do frontend lê. |
+| `GET` | `/gallery/albums/public` | Até 100 álbuns de fotos (mais recentes primeiro), com as fotos em ordem e os nomes de evento, comunidade e autores já resolvidos. Nome e data de um evento que não está publicado saem como `null`. Nunca expõe ids de usuário nem o `storage_path` das fotos. |
+
+Erros saem sempre no mesmo envelope, montado pelo `HttpExceptionFilter`:
+`{ statusCode, timestamp, path, message }`. Query param desconhecido responde `400`
+(`forbidNonWhitelisted`). Detalhes de cada rota, regras e exemplos na
+[wiki › Endpoints da API](https://github.com/cafebugado/backendeventos-public-api/wiki/Endpoints-da-API).
 
 ### Header `X-Total-Count` e tetos de listagem
 
@@ -189,11 +212,25 @@ aproveitado pela CDN da Vercel. A janela é declarada por controller ou por rota
 | `reference` | 300s | 3600s | `/tags`, `/events/tags-map`, `/contributors`, `/gallery/albums/public`, `/events/stats/public` |
 | `default` | 30s | 120s | rota cacheável sem `@CacheTtl` |
 
-Veja `SPRINT.md` para o roadmap completo (Sprint 5: galeria, ainda bloqueado por um GRANT
-manual de `auth.*` na role somente-leitura).
+### Rate limiting
 
-## Independência de `D:\backendeventos`
+Global, via `@nestjs/throttler` (`APP_GUARD` em `src/app.module.ts`): **60 requisições por
+minuto por IP**. Acima disso, a resposta é `429` com `Retry-After`. O `trust proxy: 1` (em
+`src/app.setup.ts`) garante que o IP contado seja o do cliente, não o do proxy da Vercel. O
+contador fica na memória de cada instância serverless, então não é compartilhado entre
+instâncias. A proteção por IP no Firewall da Vercel está sendo tratada na #39.
+
+## Histórico
+
+O `SPRINT.md` guarda o registro das sprints de construção da API (decisões, consultas ao
+banco e critérios de aceite de cada endpoint). Todos os endpoints previstos lá estão
+implementados, inclusive a galeria (Sprint 5). A Sprint 8 (melhorias da auditoria de
+2026-10-01) ainda tem itens em aberto. O trabalho novo é acompanhado nas
+[issues](https://github.com/cafebugado/backendeventos-public-api/issues).
+
+## Independência da API Python
 
 Este repositório não importa nenhum arquivo, pacote ou configuração de
-`D:\backendeventos`. A única coisa compartilhada é o banco de dados Postgres do Supabase
-(schema `public`), acessado com uma role diferente e exclusivamente para leitura.
+[`cafebugado/eventosBackend`](https://github.com/cafebugado/eventosBackend). A única coisa
+compartilhada é o banco de dados Postgres do Supabase (schema `public`), acessado com uma
+role diferente e exclusivamente para leitura.
