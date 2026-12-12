@@ -200,10 +200,18 @@ aproveitado pela CDN da Vercel. A janela é declarada por controller ou por rota
 ### Rate limiting
 
 Global, via `@nestjs/throttler` (`APP_GUARD` em `src/app.module.ts`): **60 requisições por
-minuto por IP**. Acima disso, a resposta é `429` com `Retry-After`. O `trust proxy: 1` (em
-`src/app.setup.ts`) garante que o IP contado seja o do cliente, não o do proxy da Vercel. O
-contador fica na memória de cada instância serverless, então não é compartilhado entre
-instâncias. A proteção por IP no Firewall da Vercel está sendo tratada na #39.
+minuto por IP**, contadas em cada instância. Acima disso, a resposta é `429` com
+`Retry-After`. O `trust proxy: 1` (em `src/app.setup.ts`) garante que o IP contado seja o do
+cliente, não o do proxy da Vercel.
+
+O contador fica na memória de cada instância serverless, então não é compartilhado entre
+instâncias. Por isso, o Throttler é uma camada complementar: a proteção principal planejada
+é uma regra de rate limit por IP no Firewall da Vercel, tratada na #39.
+
+O `CacheControlInterceptor` remove `X-RateLimit-Limit`, `X-RateLimit-Remaining` e
+`X-RateLimit-Reset` das respostas cacheáveis. Sem isso, a CDN guardaria esses valores e os
+devolveria desatualizados para outros clientes. O `Retry-After` do `429` não é afetado,
+porque essa resposta não passa pelo interceptor.
 
 ## Histórico
 
