@@ -3,11 +3,12 @@ name: PR title
 # Os PRs entram em development por squash, então o TÍTULO do PR vira a
 # mensagem do commit que o semantic-release analisa para calcular a versão.
 # O commitlint (Husky) só valida commits locais; este check valida o título.
-# Só lê o evento (não faz checkout do código do PR), por isso é seguro usar
-# pull_request_target.
+# Usa pull_request, não pull_request_target: o check só lê o título e não
+# precisa de secrets. Desde 02/12/2026 o GitHub bloqueia pull_request_target
+# por padrão em repositórios públicos (startup failure em todo PR).
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
