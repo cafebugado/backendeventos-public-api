@@ -27,7 +27,7 @@ export class PrismaTagRepository implements ITagRepository {
    */
   async findEventTagsMap(ids?: string[]): Promise<Record<string, Tag[]>> {
     const filtroIds = ids?.length
-      ? Prisma.sql`AND et.evento_id  = ANY(${ids}::uuid[])`
+      ? Prisma.sql`AND et.evento_id = ANY(${ids}::uuid[])`
       : Prisma.empty;
 
     const [rows, tags] = await Promise.all([

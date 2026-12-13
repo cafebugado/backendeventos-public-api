@@ -112,5 +112,73 @@ describe('PrismaTagRepository', () => {
         [],
       );
     });
+
+    it('adiciona filtro pelos IDs informados usando ANY com UUID', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.$queryRaw.mockResolvedValue([]);
+      prisma.tag.findMany.mockResolvedValue([]);
+      const repo = new PrismaTagRepository(prisma);
+
+      const ids = [
+        '11111111-1111-4111-8111-111111111111',
+        '22222222-2222-4222-8222-222222222222',
+      ];
+
+      await repo.findEventTagsMap(ids);
+
+      const [query] = prisma.$queryRaw.mock.calls[0] as unknown as [Prisma.Sql];
+
+      expect(query.sql).toContain('et.evento_id');
+      expect(query.sql).toContain('ANY(?::uuid[])');
+      expect(query.values).toEqual([ids]);
+    });
+
+    it('envia os IDs como parâmetros, sem concatená-los diretamente na SQL', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.$queryRaw.mockResolvedValue([]);
+      prisma.tag.findMany.mockResolvedValue([]);
+      const repo = new PrismaTagRepository(prisma);
+
+      const ids = ['11111111-1111-4111-8111-111111111111'];
+
+      await repo.findEventTagsMap(ids);
+
+      const [query] = prisma.$queryRaw.mock.calls[0] as unknown as [Prisma.Sql];
+
+      expect(query.values).toContainEqual(ids);
+      expect(query.sql).not.toContain(ids[0]);
+    });
+
+    it('mantém a consulta sem filtro de IDs quando ids não é informado', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.$queryRaw.mockResolvedValue([]);
+      prisma.tag.findMany.mockResolvedValue([]);
+      const repo = new PrismaTagRepository(prisma);
+
+      await repo.findEventTagsMap();
+
+      const [query] = prisma.$queryRaw.mock.calls[0] as unknown as [Prisma.Sql];
+
+      expect(query.sql).toContain("e.status = 'publicado'");
+      expect(query.sql).toContain('GROUP BY et.evento_id');
+      expect(query.sql).not.toContain('ANY(');
+      expect(query.values).toHaveLength(0);
+    });
+
+    it('não adiciona filtro de IDs quando a lista está vazia', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.$queryRaw.mockResolvedValue([]);
+      prisma.tag.findMany.mockResolvedValue([]);
+      const repo = new PrismaTagRepository(prisma);
+
+      await repo.findEventTagsMap([]);
+
+      const [query] = prisma.$queryRaw.mock.calls[0] as unknown as [Prisma.Sql];
+
+      expect(query.sql).toContain("e.status = 'publicado'");
+      expect(query.sql).toContain('GROUP BY et.evento_id');
+      expect(query.sql).not.toContain('ANY(');
+      expect(query.values).toHaveLength(0);
+    });
   });
 });

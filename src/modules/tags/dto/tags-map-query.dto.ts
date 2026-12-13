@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsOptional, IsUUID } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { UPCOMING_LIST_LIMIT } from '../../../common/constants/pagination';
+import { TAGS_MAP_MAX_IDS } from '../../../common/constants/pagination';
 
 export class TagsMapQueryDto {
   @ApiPropertyOptional({
@@ -12,15 +12,26 @@ export class TagsMapQueryDto {
   })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => {
-    if (typeof value !== 'string') {
+    if (typeof value === 'string') {
+      value = value.trim() === '' ? [] : value.split(',');
+    }
+
+    if (!Array.isArray(value)) {
       return value;
     }
 
-    return [...new Set(value.split(',').map((id: string) => id.trim()))];
+    return [
+      ...new Set(
+        value
+          .filter((id): id is string => typeof id === 'string')
+          .map((id) => id.trim())
+          .filter((id) => id !== ''),
+      ),
+    ];
   })
   @IsArray()
-  @ArrayMaxSize(UPCOMING_LIST_LIMIT, {
-    message: `Informe no máximo ${UPCOMING_LIST_LIMIT} IDs de eventos`,
+  @ArrayMaxSize(TAGS_MAP_MAX_IDS, {
+    message: `Informe no máximo ${TAGS_MAP_MAX_IDS} IDs de eventos`,
   })
   @IsUUID('all', { each: true })
   ids?: string[];

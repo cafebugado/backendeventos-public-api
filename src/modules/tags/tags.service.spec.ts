@@ -97,7 +97,7 @@ describe('TagsService', () => {
 
       const result = await service.getEventTagsMap(ids);
 
-      expect(repo.findEventTagsMap).toHaveBeenCalledWith(ids);
+      expect(repo.findEventTagsMap.mock.calls[0]).toEqual([ids]);
 
       expect(result).toEqual({
         'evento-1': [{ id: 't1', nome: 'Backend', cor: '#2563eb' }],

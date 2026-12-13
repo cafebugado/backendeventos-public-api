@@ -18,3 +18,10 @@ export const UPCOMING_LIST_LIMIT = 500;
  * fora os eventos mais distantes no tempo (ver issue #32).
  */
 export const RECOMMENDATION_CANDIDATES_LIMIT = 1000;
+
+/**
+ * Limite máximo de IDs de eventos aceitos pelo GET /events/tags-map.
+ * mantém a URL em um tamanho razoável e evita requisições excessivamente longas.
+ * alteração para ajuste da issue #72
+ */
+export const TAGS_MAP_MAX_IDS = 150;
