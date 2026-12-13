@@ -121,7 +121,7 @@ describe('EventsController', () => {
     );
   });
 
-  it('repassa o eventoId da rota para o EventsService.getEventTags', async () => {
+  it('repassa o slugOrId da rota para o EventsService.getEventTags', async () => {
     const { controller, service } = createController();
     service.getEventTags.mockResolvedValue([]);
 

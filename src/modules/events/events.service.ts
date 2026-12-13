@@ -62,12 +62,12 @@ export class EventsService {
     return EventPublicResponseDto.fromEntity(evento);
   }
 
-  async getEventTags(eventoId: string): Promise<TagResponseDto[]> {
-    const evento = await this.eventoRepository.findBySlugOrId(eventoId);
+  async getEventTags(slugOrId: string): Promise<TagResponseDto[]> {
+    const evento = await this.eventoRepository.findBySlugOrId(slugOrId);
     if (!evento) {
-      throw new NotFoundException(`Evento '${eventoId}' não encontrado`);
+      throw new NotFoundException(`Evento '${slugOrId}' não encontrado`);
     }
-    const tags = await this.tagRepository.findTagsForEvento(eventoId);
+    const tags = await this.tagRepository.findTagsForEvento(evento.id);
     return tags.map((tag) => TagResponseDto.fromEntity(tag));
   }
 

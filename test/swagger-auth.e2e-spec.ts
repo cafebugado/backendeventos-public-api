@@ -1,7 +1,36 @@
 import type { Server } from 'node:http';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { SWAGGER_UI_VERSION } from '../src/app.setup';
 import { createTestApp } from './test-app.helper';
+
+const CDN = 'https://cdn.jsdelivr.net/';
+
+function parseCsp(header: string): Record<string, string[]> {
+  return Object.fromEntries(
+    header
+      .split(';')
+      .map((part) => part.trim().split(/\s+/))
+      .filter(([name]) => name)
+      .map(([name, ...sources]) => [name, sources]),
+  );
+}
+
+function cdnUrls(html: string, pattern: RegExp): string[] {
+  return [...html.matchAll(pattern)]
+    .map((match) => match[1])
+    .filter((url) => url.startsWith(CDN));
+}
+
+// Regra de caminho do CSP: fonte terminada em "/" libera tudo abaixo dela;
+// sem a barra, só o caminho exato.
+function allowedBy(sources: string[] = [], url: string): boolean {
+  return sources.some((source) =>
+    source.endsWith('/') ? url.startsWith(source) : url === source,
+  );
+}
 
 describe('Proteção do Swagger (/docs, /docs-json)', () => {
   describe('sem SWAGGER_USER/SWAGGER_PASSWORD configuradas', () => {
@@ -43,6 +72,46 @@ describe('Proteção do Swagger (/docs, /docs-json)', () => {
 
       const csp = response.headers['content-security-policy'];
       expect(csp).toContain("script-src 'self' https://cdn.jsdelivr.net");
+    });
+
+    // Regressão: o CSP liberava `.../swagger-ui-dist@x.y.z` sem barra final.
+    // Sem a barra, a fonte só casa com aquele caminho exato, e o navegador
+    // bloqueava o swagger-ui-bundle.js: /docs ficava em branco em produção,
+    // com "SwaggerUIBundle is not defined" no console. Aqui cada asset do CDN
+    // citado no HTML precisa ser liberado pela diretiva que o carrega.
+    it('o CSP libera cada asset do CDN que o HTML de /docs carrega', async () => {
+      const response = await request(server).get('/docs');
+      const csp = parseCsp(response.headers['content-security-policy']);
+
+      const scripts = cdnUrls(response.text, /<script src=['"]([^'"]+)['"]/g);
+      const icons = cdnUrls(
+        response.text,
+        /<link rel=['"]icon['"][^>]*href=['"]([^'"]+)['"]/g,
+      );
+
+      expect(scripts).toHaveLength(2);
+      expect(icons).toHaveLength(1);
+      for (const url of scripts) {
+        expect(allowedBy(csp['script-src'], url), url).toBe(true);
+      }
+      for (const url of icons) {
+        expect(allowedBy(csp['img-src'], url), url).toBe(true);
+      }
+    });
+
+    it('usa no CDN a mesma versão do swagger-ui-dist que o @nestjs/swagger instalado', async () => {
+      const response = await request(server).get('/docs');
+      const req = createRequire(join(process.cwd(), 'package.json'));
+      const installed = (
+        req(
+          req.resolve('swagger-ui-dist/package.json', {
+            paths: [req.resolve('@nestjs/swagger')],
+          }),
+        ) as { version: string }
+      ).version;
+
+      expect(SWAGGER_UI_VERSION).toBe(installed);
+      expect(response.text).toContain(`swagger-ui-dist@${installed}/`);
     });
   });
 
