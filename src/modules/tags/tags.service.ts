@@ -18,6 +18,10 @@ export class TagsService {
   async getEventTagsMap(
     ids?: string[],
   ): Promise<Record<string, TagResponseDto[]>> {
+    if (ids !== undefined && ids.length === 0) {
+      return {};
+    }
+
     const map = await this.tagRepository.findEventTagsMap(ids);
 
     const result: Record<string, TagResponseDto[]> = {};

@@ -104,5 +104,14 @@ describe('TagsService', () => {
         'evento-2': [{ id: 't2', nome: 'Frontend', cor: '#2563eb' }],
       });
     });
+
+    it('retorna objeto vazio sem consultar o repositório quando recebe array vazio de IDs', async () => {
+      const { service, repo } = createService();
+
+      const result = await service.getEventTagsMap([]);
+
+      expect(result).toEqual({});
+      expect(repo.findEventTagsMap.mock.calls).toHaveLength(0);
+    });
   });
 });
