@@ -26,8 +26,7 @@ export class PrismaGalleryRepository implements IGalleryRepository {
         comunidade: { select: { nome: true } },
         fotos: {
           orderBy: [{ ordem: 'asc' }, { created_at: 'asc' }],
-          // Uma foto a mais que o limite: se ela vier, o álbum foi cortado.
-          take: MAX_PHOTOS_PER_ALBUM + 1,
+          take: MAX_PHOTOS_PER_ALBUM,
           select: {
             id: true,
             url: true,
@@ -37,16 +36,19 @@ export class PrismaGalleryRepository implements IGalleryRepository {
             created_at: true,
           },
         },
+        // Total real de fotos do álbum: vira uma subconsulta de contagem e
+        // não traz as fotos, então não pesa no payload.
+        _count: { select: { fotos: true } },
       },
     });
 
     // A relação evento->galeriaAlbum não suporta filtro no select do Prisma
     // (é to-one), então o filtro de moderação é aplicado aqui: um evento
     // ainda não publicado não deve vazar nome/data via galeria pública.
-    return albums.map((album) => ({
+    return albums.map(({ _count, ...album }) => ({
       ...album,
-      fotos: album.fotos.slice(0, MAX_PHOTOS_PER_ALBUM),
-      fotos_truncadas: album.fotos.length > MAX_PHOTOS_PER_ALBUM,
+      total_fotos: _count.fotos,
+      fotos_truncadas: _count.fotos > MAX_PHOTOS_PER_ALBUM,
       evento:
         album.evento?.status === 'publicado'
           ? { nome: album.evento.nome, data_evento: album.evento.data_evento }

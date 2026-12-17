@@ -197,7 +197,7 @@ As listagens abaixo respondem com o header `X-Total-Count`, com o **total real**
 
 Para saber se a lista veio incompleta, compare o `X-Total-Count` com o tamanho do array recebido. Quando o teto corta uma listagem, o servidor também registra um `warn` no log.
 
-`GET /gallery/albums/public` devolve no máximo **30 fotos por álbum** (`MAX_PHOTOS_PER_ALBUM`), as primeiras por `ordem`.
+`GET /gallery/albums/public` devolve no máximo **30 fotos por álbum** (`MAX_PHOTOS_PER_ALBUM`), as primeiras por `ordem`. Cada álbum traz também `total_fotos`, com o total real de fotos dele (pode ser maior que o tamanho de `fotos`). Quando `total_fotos` for maior que `fotos.length`, o álbum foi cortado.
 
 ### Cache HTTP
 

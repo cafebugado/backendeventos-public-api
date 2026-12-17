@@ -20,7 +20,7 @@ function buildFotos(quantidade: number) {
 
 describe('PrismaGalleryRepository', () => {
   describe('findAlbumsPublic', () => {
-    it('busca álbuns ordenados por created_at desc, com select otimizado e no máximo MAX+1 fotos ordenadas no banco', async () => {
+    it('busca álbuns ordenados por created_at desc, com select otimizado, no máximo MAX fotos por álbum e a contagem total de fotos', async () => {
       const prisma = mockDeep<PrismaService>();
       prisma.galeriaAlbum.findMany.mockResolvedValue([]);
       const repo = new PrismaGalleryRepository(prisma);
@@ -39,7 +39,7 @@ describe('PrismaGalleryRepository', () => {
           comunidade: { select: { nome: true } },
           fotos: {
             orderBy: [{ ordem: 'asc' }, { created_at: 'asc' }],
-            take: MAX_PHOTOS_PER_ALBUM + 1,
+            take: MAX_PHOTOS_PER_ALBUM,
             select: {
               id: true,
               url: true,
@@ -49,6 +49,7 @@ describe('PrismaGalleryRepository', () => {
               created_at: true,
             },
           },
+          _count: { select: { fotos: true } },
         },
       });
     });
@@ -59,6 +60,7 @@ describe('PrismaGalleryRepository', () => {
         {
           id: '1',
           fotos: [],
+          _count: { fotos: 0 },
           evento: {
             nome: 'Evento X',
             data_evento: '01/01/2030',
@@ -83,6 +85,7 @@ describe('PrismaGalleryRepository', () => {
         {
           id: '1',
           fotos: [],
+          _count: { fotos: 0 },
           evento: {
             nome: 'Evento Rascunho',
             data_evento: '01/01/2030',
@@ -100,7 +103,9 @@ describe('PrismaGalleryRepository', () => {
 
     it('mantém evento nulo quando o álbum não tem evento vinculado', async () => {
       const prisma = mockDeep<PrismaService>();
-      const albums = [{ id: '1', fotos: [], evento: null }] as never;
+      const albums = [
+        { id: '1', fotos: [], _count: { fotos: 0 }, evento: null },
+      ] as never;
       prisma.galeriaAlbum.findMany.mockResolvedValue(albums);
       const repo = new PrismaGalleryRepository(prisma);
 
@@ -109,27 +114,14 @@ describe('PrismaGalleryRepository', () => {
       expect(result[0].evento).toBeNull();
     });
 
-    it('não corta nem marca o álbum que tem exatamente MAX_PHOTOS_PER_ALBUM fotos', async () => {
-      const prisma = mockDeep<PrismaService>();
-      const albums = [
-        { id: '1', evento: null, fotos: buildFotos(MAX_PHOTOS_PER_ALBUM) },
-      ] as never;
-      prisma.galeriaAlbum.findMany.mockResolvedValue(albums);
-      const repo = new PrismaGalleryRepository(prisma);
-
-      const [album] = await repo.findAlbumsPublic();
-
-      expect(album.fotos).toHaveLength(MAX_PHOTOS_PER_ALBUM);
-      expect(album.fotos_truncadas).toBe(false);
-    });
-
-    it('corta em MAX_PHOTOS_PER_ALBUM e marca o álbum quando vem uma foto a mais', async () => {
+    it('não marca o álbum que tem exatamente MAX_PHOTOS_PER_ALBUM fotos', async () => {
       const prisma = mockDeep<PrismaService>();
       const albums = [
         {
           id: '1',
           evento: null,
-          fotos: buildFotos(MAX_PHOTOS_PER_ALBUM + 1),
+          fotos: buildFotos(MAX_PHOTOS_PER_ALBUM),
+          _count: { fotos: MAX_PHOTOS_PER_ALBUM },
         },
       ] as never;
       prisma.galeriaAlbum.findMany.mockResolvedValue(albums);
@@ -138,17 +130,43 @@ describe('PrismaGalleryRepository', () => {
       const [album] = await repo.findAlbumsPublic();
 
       expect(album.fotos).toHaveLength(MAX_PHOTOS_PER_ALBUM);
+      expect(album.total_fotos).toBe(MAX_PHOTOS_PER_ALBUM);
+      expect(album.fotos_truncadas).toBe(false);
+    });
+
+    it('devolve o total real e marca o álbum quando ele tem mais fotos que o limite', async () => {
+      const prisma = mockDeep<PrismaService>();
+      const totalReal = MAX_PHOTOS_PER_ALBUM + 15;
+      const albums = [
+        {
+          id: '1',
+          evento: null,
+          fotos: buildFotos(MAX_PHOTOS_PER_ALBUM),
+          _count: { fotos: totalReal },
+        },
+      ] as never;
+      prisma.galeriaAlbum.findMany.mockResolvedValue(albums);
+      const repo = new PrismaGalleryRepository(prisma);
+
+      const [album] = await repo.findAlbumsPublic();
+
+      expect(album.fotos).toHaveLength(MAX_PHOTOS_PER_ALBUM);
+      expect(album.total_fotos).toBe(totalReal);
       expect(album.fotos_truncadas).toBe(true);
-      // mantém as primeiras (a de ordem mais baixa), descarta a sobressalente
+      // as fotos devolvidas são as primeiras, na ordem em que o banco entregou
       expect(album.fotos[0].id).toBe('foto-0');
-      expect(album.fotos.at(-1)?.id).toBe(`foto-${MAX_PHOTOS_PER_ALBUM - 1}`);
     });
 
     it('marca só o álbum que passou do limite, não os outros', async () => {
       const prisma = mockDeep<PrismaService>();
       const albums = [
-        { id: '1', evento: null, fotos: buildFotos(MAX_PHOTOS_PER_ALBUM + 1) },
-        { id: '2', evento: null, fotos: buildFotos(2) },
+        {
+          id: '1',
+          evento: null,
+          fotos: buildFotos(MAX_PHOTOS_PER_ALBUM),
+          _count: { fotos: MAX_PHOTOS_PER_ALBUM + 1 },
+        },
+        { id: '2', evento: null, fotos: buildFotos(2), _count: { fotos: 2 } },
       ] as never;
       prisma.galeriaAlbum.findMany.mockResolvedValue(albums);
       const repo = new PrismaGalleryRepository(prisma);
@@ -159,6 +177,23 @@ describe('PrismaGalleryRepository', () => {
         true,
         false,
       ]);
+      expect(result.map((album) => album.total_fotos)).toEqual([
+        MAX_PHOTOS_PER_ALBUM + 1,
+        2,
+      ]);
+    });
+
+    it('não deixa o _count cru vazar no retorno', async () => {
+      const prisma = mockDeep<PrismaService>();
+      const albums = [
+        { id: '1', evento: null, fotos: [], _count: { fotos: 0 } },
+      ] as never;
+      prisma.galeriaAlbum.findMany.mockResolvedValue(albums);
+      const repo = new PrismaGalleryRepository(prisma);
+
+      const [album] = await repo.findAlbumsPublic();
+
+      expect(album).not.toHaveProperty('_count');
     });
   });
 

@@ -35,6 +35,13 @@ export class GalleryAlbumResponseDto {
   })
   fotos!: GalleryFotoResponseDto[];
 
+  @ApiProperty({
+    type: Number,
+    description:
+      'Total real de fotos do álbum; pode ser maior que fotos.length',
+  })
+  total_fotos!: number;
+
   static from(
     album: GaleriaAlbumWithRelations,
     profilesById: Map<string, UserProfile>,
@@ -51,6 +58,7 @@ export class GalleryAlbumResponseDto {
     dto.fotos = album.fotos.map((foto) =>
       GalleryFotoResponseDto.from(foto, profilesById),
     );
+    dto.total_fotos = album.total_fotos;
     return dto;
   }
 }

@@ -10,12 +10,14 @@ import { GaleriaAlbumWithRelations } from '../src/modules/gallery/repositories/g
 type ResponseBody = Record<string, unknown>;
 
 // O mock abaixo representa a linha CRUA que sai de `prisma.galeriaAlbum.findMany`
-// (antes do filtro de moderação em PrismaGalleryRepository.findAlbumsPublic, que
-// olha `evento.status` e só então descarta esse campo). Por isso `evento` aqui
-// inclui `status`, embora `GaleriaAlbumWithRelations` (o tipo pós-transformação)
-// não tenha esse campo — daí o cast no retorno.
+// (antes da transformação em PrismaGalleryRepository.findAlbumsPublic, que olha
+// `evento.status` para o filtro de moderação e usa `_count` para calcular o
+// total de fotos). Por isso `evento` aqui inclui `status` e a linha traz
+// `_count`, embora `GaleriaAlbumWithRelations` (o tipo pós-transformação) não
+// tenha esses campos — daí o cast no retorno.
 function buildAlbumRow(
   overrides: Partial<GaleriaAlbumWithRelations> = {},
+  totalFotos = 1,
 ): GaleriaAlbumWithRelations {
   return {
     id: '11111111-1111-1111-1111-111111111111',
@@ -37,6 +39,7 @@ function buildAlbumRow(
         created_at: new Date('2026-02-10T01:00:00.000Z'),
       },
     ],
+    _count: { fotos: totalFotos },
     ...overrides,
   } as unknown as GaleriaAlbumWithRelations;
 }
@@ -114,6 +117,7 @@ describe('GET /gallery/albums/public (e2e)', () => {
       evento_data: '10/02/2026',
       comunidade_nome: 'Café Bugado',
       created_by_nome: 'Alice Souza',
+      total_fotos: 1,
     });
     const fotos = first.fotos as ResponseBody[];
     expect(fotos).toHaveLength(1);
@@ -124,7 +128,7 @@ describe('GET /gallery/albums/public (e2e)', () => {
     });
   });
 
-  it('nenhum campo interno (evento_id, comunidade_id, created_by, uploaded_by, storage_path, fotos_truncadas) vaza no payload', async () => {
+  it('nenhum campo interno (evento_id, comunidade_id, created_by, uploaded_by, storage_path, fotos_truncadas, _count) vaza no payload', async () => {
     prisma.galeriaAlbum.findMany.mockResolvedValue([buildAlbumRow()] as never);
     prisma.userProfile.findMany.mockResolvedValue([buildProfileRow()] as never);
 
@@ -136,6 +140,7 @@ describe('GET /gallery/albums/public (e2e)', () => {
     expect(first).not.toHaveProperty('comunidade_id');
     expect(first).not.toHaveProperty('created_by');
     expect(first).not.toHaveProperty('fotos_truncadas');
+    expect(first).not.toHaveProperty('_count');
     expect(foto).not.toHaveProperty('uploaded_by');
     expect(foto).not.toHaveProperty('storage_path');
   });
@@ -180,32 +185,36 @@ describe('GET /gallery/albums/public (e2e)', () => {
     expect(response.body).toHaveLength(1);
   });
 
-  it('pede ao banco no máximo MAX_PHOTOS_PER_ALBUM + 1 fotos por álbum', async () => {
+  it('pede ao banco no máximo MAX_PHOTOS_PER_ALBUM fotos por álbum e a contagem total', async () => {
     prisma.galeriaAlbum.findMany.mockResolvedValue([] as never);
     prisma.userProfile.findMany.mockResolvedValue([]);
 
     await request(server).get('/gallery/albums/public');
 
     const [query] = prisma.galeriaAlbum.findMany.mock.calls[0] as unknown as [
-      { select: { fotos: { take: number } } },
+      {
+        select: {
+          fotos: { take: number };
+          _count: { select: { fotos: boolean } };
+        };
+      },
     ];
-    expect(query.select.fotos.take).toBe(MAX_PHOTOS_PER_ALBUM + 1);
+    expect(query.select.fotos.take).toBe(MAX_PHOTOS_PER_ALBUM);
+    expect(query.select._count.select.fotos).toBe(true);
   });
 
-  it('limita as fotos de cada álbum a MAX_PHOTOS_PER_ALBUM no payload', async () => {
-    const fotos = Array.from(
-      { length: MAX_PHOTOS_PER_ALBUM + 1 },
-      (_, index) => ({
-        id: `foto-${index}`,
-        url: `https://example.com/${index}.png`,
-        legenda: null,
-        ordem: index,
-        uploaded_by: null,
-        created_at: new Date('2026-02-10T01:00:00.000Z'),
-      }),
-    );
+  it('devolve no máximo MAX_PHOTOS_PER_ALBUM fotos e total_fotos com o total real do álbum', async () => {
+    const totalReal = MAX_PHOTOS_PER_ALBUM + 15;
+    const fotos = Array.from({ length: MAX_PHOTOS_PER_ALBUM }, (_, index) => ({
+      id: `foto-${index}`,
+      url: `https://example.com/${index}.png`,
+      legenda: null,
+      ordem: index,
+      uploaded_by: null,
+      created_at: new Date('2026-02-10T01:00:00.000Z'),
+    }));
     prisma.galeriaAlbum.findMany.mockResolvedValue([
-      buildAlbumRow({ fotos }),
+      buildAlbumRow({ fotos }, totalReal),
     ] as never);
     prisma.userProfile.findMany.mockResolvedValue([]);
 
@@ -214,5 +223,6 @@ describe('GET /gallery/albums/public (e2e)', () => {
 
     expect(response.status).toBe(200);
     expect(first.fotos as ResponseBody[]).toHaveLength(MAX_PHOTOS_PER_ALBUM);
+    expect(first.total_fotos).toBe(totalReal);
   });
 });

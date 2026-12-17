@@ -17,6 +17,7 @@ function buildAlbum(
     evento: { nome: 'Meetup Café Bugado', data_evento: '20/02/2026' },
     comunidade: { nome: 'Café Bugado' },
     fotos: [],
+    total_fotos: 0,
     fotos_truncadas: false,
     ...overrides,
   };
@@ -74,6 +75,7 @@ describe('GalleryService', () => {
       const { service, repo } = createService();
       repo.findAlbumsPublic.mockResolvedValue([
         buildAlbum({
+          total_fotos: 1,
           fotos: [
             {
               id: 'foto-1',
@@ -105,6 +107,7 @@ describe('GalleryService', () => {
       repo.findAlbumsPublic.mockResolvedValue([
         buildAlbum({
           created_by: 'user-1',
+          total_fotos: 1,
           fotos: [
             {
               id: 'foto-1',
@@ -151,6 +154,7 @@ describe('GalleryService', () => {
         buildAlbum({
           created_by: 'user-1',
           fotos_truncadas: true,
+          total_fotos: 1,
           fotos: [
             {
               id: 'foto-1',
@@ -176,6 +180,35 @@ describe('GalleryService', () => {
       expect(result).not.toHaveProperty('fotos_truncadas');
       expect(result.fotos[0]).not.toHaveProperty('uploaded_by');
       expect(result.fotos[0]).not.toHaveProperty('storage_path');
+    });
+
+    it('expõe total_fotos com o total real do álbum, mesmo quando fotos foi cortado', async () => {
+      const { service, repo } = createService();
+      repo.findAlbumsPublic.mockResolvedValue([
+        buildAlbum({
+          total_fotos: 45,
+          fotos_truncadas: true,
+          fotos: [
+            {
+              id: 'foto-1',
+              url: 'https://example.com/1.png',
+              legenda: null,
+              ordem: 0,
+              uploaded_by: null,
+              created_at: new Date('2026-02-01T00:00:00.000Z'),
+            },
+          ],
+        }),
+      ]);
+      repo.countAlbumsPublic.mockResolvedValue(1);
+      repo.findUserProfilesByIds.mockResolvedValue([]);
+
+      const {
+        items: [result],
+      } = await service.getPublicAlbums();
+
+      expect(result.fotos).toHaveLength(1);
+      expect(result.total_fotos).toBe(45);
     });
 
     it('devolve o total real de álbuns do repositório, mesmo quando a lista é menor', async () => {

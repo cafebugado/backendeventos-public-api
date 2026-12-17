@@ -418,6 +418,7 @@ const GALLERY_ALBUM_CONTRACT_KEYS = [
   'created_by_nome',
   'created_at',
   'fotos',
+  'total_fotos',
 ];
 const GALLERY_FOTO_CONTRACT_KEYS = [
   'id',
@@ -441,6 +442,7 @@ function buildGaleriaAlbumRow(): GaleriaAlbumWithRelations {
     created_by: '88888888-8888-8888-8888-888888888888',
     evento: { nome: 'Meetup Café Bugado', data_evento: '10/02/2026' },
     comunidade: { nome: 'Café Bugado' },
+    _count: { fotos: 1 },
     fotos: [
       {
         id: '99999999-9999-9999-9999-999999999999',
