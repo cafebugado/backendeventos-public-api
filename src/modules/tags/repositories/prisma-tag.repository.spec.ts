@@ -30,6 +30,27 @@ describe('PrismaTagRepository', () => {
     });
   });
 
+  describe('countAll', () => {
+    it('conta todas as tags, sem filtro nem teto', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.tag.count.mockResolvedValue(0);
+      const repo = new PrismaTagRepository(prisma);
+
+      await repo.countAll();
+
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended, não chamada de método real
+      expect(prisma.tag.count).toHaveBeenCalledWith();
+    });
+
+    it('retorna o total resolvido pelo Prisma', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.tag.count.mockResolvedValue(250);
+      const repo = new PrismaTagRepository(prisma);
+
+      await expect(repo.countAll()).resolves.toBe(250);
+    });
+  });
+
   describe('findEventTagsMap', () => {
     it('agrega os ids das tags por evento, só de eventos publicados', async () => {
       const prisma = mockDeep<PrismaService>();

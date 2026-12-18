@@ -14,4 +14,9 @@ export class PrismaContributorRepository implements IContributorRepository {
       take: SAFE_LIST_LIMIT,
     });
   }
+
+  /** Total real de contribuintes, sem o teto aplicado em `findAll`. */
+  countAll(): Promise<number> {
+    return this.prisma.contribuinte.count();
+  }
 }

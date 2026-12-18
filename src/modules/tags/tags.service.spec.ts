@@ -1,4 +1,5 @@
-import type { Mocked } from 'vitest';
+import type { Mocked, MockInstance } from 'vitest';
+import { Logger } from '@nestjs/common';
 import { ITagRepository } from './repositories/tag.repository.interface';
 import { TagsService } from './tags.service';
 
@@ -23,6 +24,7 @@ describe('TagsService', () => {
   } {
     const repo: Mocked<ITagRepository> = {
       findAll: vi.fn(),
+      countAll: vi.fn(),
       findEventTagsMap: vi.fn(),
       findTagsForEvento: vi.fn(),
     };
@@ -30,20 +32,35 @@ describe('TagsService', () => {
   }
 
   describe('findAll', () => {
-    it('retorna array vazio sem erro quando não há tags', async () => {
+    let warn: MockInstance;
+    beforeEach(() => {
+      warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      warn.mockRestore();
+    });
+
+    it('retorna lista vazia e total 0 sem erro quando não há tags', async () => {
       const { service, repo } = createService();
       repo.findAll.mockResolvedValue([]);
+      repo.countAll.mockResolvedValue(0);
 
-      await expect(service.findAll()).resolves.toEqual([]);
+      await expect(service.findAll()).resolves.toEqual({
+        items: [],
+        total: 0,
+      });
     });
 
     it('mapeia cada entidade para o DTO (id/nome/cor)', async () => {
       const { service, repo } = createService();
       repo.findAll.mockResolvedValue([buildTag()]);
+      repo.countAll.mockResolvedValue(1);
 
-      const result = await service.findAll();
+      const { items } = await service.findAll();
 
-      expect(result).toEqual([
+      expect(items).toEqual([
         {
           id: '11111111-1111-1111-1111-111111111111',
           nome: 'Backend',
@@ -55,10 +72,46 @@ describe('TagsService', () => {
     it('não vaza o campo interno created_by no DTO', async () => {
       const { service, repo } = createService();
       repo.findAll.mockResolvedValue([buildTag({ id: '1' })]);
+      repo.countAll.mockResolvedValue(1);
 
-      const result = await service.findAll();
+      const { items } = await service.findAll();
 
-      expect(result[0]).not.toHaveProperty('created_by');
+      expect(items[0]).not.toHaveProperty('created_by');
+    });
+
+    it('devolve o total real do repositório', async () => {
+      const { service, repo } = createService();
+      repo.findAll.mockResolvedValue([buildTag()]);
+      repo.countAll.mockResolvedValue(250);
+
+      const { items, total } = await service.findAll();
+
+      expect(items).toHaveLength(1);
+      expect(total).toBe(250);
+    });
+
+    it('avisa no log quando o teto deixa tags de fora', async () => {
+      const { service, repo } = createService();
+      repo.findAll.mockResolvedValue([buildTag()]);
+      repo.countAll.mockResolvedValue(250);
+
+      await service.findAll();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('SAFE_LIST_LIMIT'),
+      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('250'));
+    });
+
+    it('não avisa quando o total cabe no teto', async () => {
+      const { service, repo } = createService();
+      repo.findAll.mockResolvedValue([buildTag()]);
+      repo.countAll.mockResolvedValue(100);
+
+      await service.findAll();
+
+      expect(warn).not.toHaveBeenCalled();
     });
   });
 

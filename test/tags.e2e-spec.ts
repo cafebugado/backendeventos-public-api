@@ -38,6 +38,8 @@ describe('GET /tags e GET /events/tags-map (e2e)', () => {
 
   beforeEach(() => {
     prisma.tag.findMany.mockReset();
+    prisma.tag.count.mockReset();
+    prisma.tag.count.mockResolvedValue(0);
     prisma.$queryRaw.mockReset();
   });
 
@@ -93,6 +95,22 @@ describe('GET /tags e GET /events/tags-map (e2e)', () => {
         orderBy: { nome: 'asc' },
         take: SAFE_LIST_LIMIT,
       });
+    });
+
+    it('devolve X-Total-Count com o total real e o expõe no CORS', async () => {
+      prisma.tag.findMany.mockResolvedValue([buildTag()] as never);
+      prisma.tag.count.mockResolvedValue(250);
+
+      const response = await request(server)
+        .get('/tags')
+        .set('Origin', 'http://localhost:3000');
+
+      expect(response.status).toBe(200);
+      expect(response.headers['x-total-count']).toBe('250');
+      expect(response.headers['access-control-expose-headers']).toContain(
+        'X-Total-Count',
+      );
+      expect(response.body).toHaveLength(1);
     });
   });
 

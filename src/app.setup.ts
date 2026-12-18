@@ -54,6 +54,7 @@ export function configureApp(app: INestApplication): void {
   app.use(compression());
   app.enableCors({
     origin: configService.get('app.corsOrigins', { infer: true }),
+    exposedHeaders: ['X-Total-Count'],
   });
 
   app.useGlobalPipes(
