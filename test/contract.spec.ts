@@ -5,7 +5,6 @@ import { DeepMockProxy } from 'vitest-mock-extended';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp } from './test-app.helper';
-import { GaleriaAlbumWithRelations } from '../src/modules/gallery/repositories/gallery.repository.interface';
 
 type EventResponseBody = Record<string, unknown>;
 
@@ -435,7 +434,7 @@ const GALLERY_ALBUM_FORBIDDEN_KEYS = [
 ];
 const GALLERY_FOTO_FORBIDDEN_KEYS = ['album_id', 'uploaded_by', 'storage_path'];
 
-function buildGaleriaAlbumRow(): GaleriaAlbumWithRelations {
+function buildGaleriaAlbumRow() {
   return {
     id: '77777777-7777-7777-7777-777777777777',
     created_at: new Date('2026-02-10T00:00:00.000Z'),

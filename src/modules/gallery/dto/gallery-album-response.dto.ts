@@ -36,7 +36,7 @@ export class GalleryAlbumResponseDto {
   fotos!: GalleryFotoResponseDto[];
 
   @ApiProperty({
-    type: Number,
+    type: 'integer',
     description:
       'Total real de fotos do álbum; pode ser maior que fotos.length',
   })
