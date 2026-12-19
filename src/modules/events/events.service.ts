@@ -12,6 +12,7 @@ import type {
 import { TAG_REPOSITORY } from '../tags/repositories/tag.repository.interface';
 import type { ITagRepository } from '../tags/repositories/tag.repository.interface';
 import { TagResponseDto } from '../tags/dto/tag-response.dto';
+import { SAFE_LIST_LIMIT } from '../../common/constants/pagination';
 import {
   getIsoWeek,
   getIsoYear,
@@ -32,11 +33,32 @@ export class EventsService {
     private readonly tagRepository: ITagRepository,
   ) {}
 
+  /**
+   * Devolve a página de eventos e o total real que atende aos filtros
+   * (ignorando limit/offset). O controller usa o total no X-Total-Count.
+   */
   async getPublished(
     filters?: FindPublishedFilters,
-  ): Promise<EventPublicResponseDto[]> {
-    const eventos = await this.eventoRepository.findPublished(filters);
-    return eventos.map((evento) => EventPublicResponseDto.fromEntity(evento));
+  ): Promise<{ items: EventPublicResponseDto[]; total: number }> {
+    const [eventos, total] = await Promise.all([
+      this.eventoRepository.findPublished(filters),
+      this.eventoRepository.countPublishedByFilters(filters),
+    ]);
+
+    // Só é "corte silencioso" quando o consumidor NÃO pediu limit e o teto
+    // padrão deixou itens de fora. Quem pagina de propósito não dispara aviso.
+    const offset = filters?.offset ?? 0;
+    const usouTetoPadrao = filters?.limit === undefined;
+    if (usouTetoPadrao && total - offset > SAFE_LIST_LIMIT) {
+      this.logger.warn(
+        `GET /events/published truncado pelo teto SAFE_LIST_LIMIT=${SAFE_LIST_LIMIT}: retornou ${eventos.length} de ${total} eventos`,
+      );
+    }
+
+    return {
+      items: eventos.map((evento) => EventPublicResponseDto.fromEntity(evento)),
+      total,
+    };
   }
 
   async getUpcoming(

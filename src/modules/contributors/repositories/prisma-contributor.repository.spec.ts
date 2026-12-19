@@ -28,4 +28,25 @@ describe('PrismaContributorRepository', () => {
       await expect(repo.findAll()).resolves.toBe(contribuintes);
     });
   });
+
+  describe('countAll', () => {
+    it('conta todos os contribuintes, sem filtro nem teto', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.contribuinte.count.mockResolvedValue(0);
+      const repo = new PrismaContributorRepository(prisma);
+
+      await repo.countAll();
+
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended, não chamada de método real
+      expect(prisma.contribuinte.count).toHaveBeenCalledWith();
+    });
+
+    it('retorna o total resolvido pelo Prisma', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.contribuinte.count.mockResolvedValue(250);
+      const repo = new PrismaContributorRepository(prisma);
+
+      await expect(repo.countAll()).resolves.toBe(250);
+    });
+  });
 });

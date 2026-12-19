@@ -264,6 +264,85 @@ describe('PrismaEventoRepository', () => {
     });
   });
 
+  describe('countPublishedByFilters', () => {
+    it('conta só eventos publicados quando não há filtros', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.evento.count.mockResolvedValue(0);
+      const repo = new PrismaEventoRepository(prisma);
+
+      await repo.countPublishedByFilters();
+
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended, não chamada de método real
+      expect(prisma.evento.count).toHaveBeenCalledWith({
+        where: { status: 'publicado' },
+      });
+    });
+
+    it('aplica cidade e modalidade (case-insensitive) no total', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.evento.count.mockResolvedValue(0);
+      const repo = new PrismaEventoRepository(prisma);
+
+      await repo.countPublishedByFilters({
+        cidade: 'Curitiba',
+        modalidade: 'Presencial',
+      });
+
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended, não chamada de método real
+      expect(prisma.evento.count).toHaveBeenCalledWith({
+        where: {
+          status: 'publicado',
+          cidade: { equals: 'Curitiba', mode: 'insensitive' },
+          modalidade: { equals: 'Presencial', mode: 'insensitive' },
+        },
+      });
+    });
+
+    it('ignora limit e offset: o total é sempre o da consulta inteira', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.evento.count.mockResolvedValue(0);
+      const repo = new PrismaEventoRepository(prisma);
+
+      await repo.countPublishedByFilters({ limit: 5, offset: 10 });
+
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended, não chamada de método real
+      expect(prisma.evento.count).toHaveBeenCalledWith({
+        where: { status: 'publicado' },
+      });
+    });
+
+    it('usa o mesmo filtro da listagem, para o total nunca divergir', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.evento.findMany.mockResolvedValue([]);
+      prisma.evento.count.mockResolvedValue(0);
+      const repo = new PrismaEventoRepository(prisma);
+      const filters = { cidade: 'Recife', modalidade: 'Online' };
+      const where = {
+        status: 'publicado',
+        cidade: { equals: 'Recife', mode: 'insensitive' },
+        modalidade: { equals: 'Online', mode: 'insensitive' },
+      };
+
+      await repo.findPublished(filters);
+      await repo.countPublishedByFilters(filters);
+
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended, não chamada de método real
+      expect(prisma.evento.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where }),
+      );
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- mock do vitest-mock-extended, não chamada de método real
+      expect(prisma.evento.count).toHaveBeenCalledWith({ where });
+    });
+
+    it('retorna o total resolvido pelo Prisma', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.evento.count.mockResolvedValue(663);
+      const repo = new PrismaEventoRepository(prisma);
+
+      await expect(repo.countPublishedByFilters()).resolves.toBe(663);
+    });
+  });
+
   describe('findUpcoming', () => {
     const today = new Date('2026-10-05T00:00:00.000Z');
 

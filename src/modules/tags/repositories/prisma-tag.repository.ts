@@ -20,6 +20,11 @@ export class PrismaTagRepository implements ITagRepository {
     });
   }
 
+  /** Total real de tags, sem o teto aplicado em `findAll`. */
+  countAll(): Promise<number> {
+    return this.prisma.tag.count();
+  }
+
   /**
    * Uma linha por evento (com os ids das tags agregados) em vez de uma linha
    * por associação: é a consulta que mais trafega dados do banco, e a forma

@@ -17,11 +17,17 @@ export type GaleriaAlbumWithRelations = Pick<
 > & {
   evento: Pick<Evento, 'nome' | 'data_evento'> | null;
   comunidade: Pick<Comunidade, 'nome'> | null;
+  /** No máximo `MAX_PHOTOS_PER_ALBUM` fotos, já ordenadas. */
   fotos: GaleriaFotoFields[];
+  /** Total real de fotos do álbum; pode ser maior que `fotos.length`. */
+  total_fotos: number;
+  /** `true` quando o álbum tinha mais fotos que o limite e `fotos` foi cortado. */
+  fotos_truncadas: boolean;
 };
 
 export interface IGalleryRepository {
   findAlbumsPublic(): Promise<GaleriaAlbumWithRelations[]>;
+  countAlbumsPublic(): Promise<number>;
   findUserProfilesByIds(userIds: string[]): Promise<UserProfile[]>;
 }
 

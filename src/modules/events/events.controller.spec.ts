@@ -1,4 +1,5 @@
 import type { Mocked } from 'vitest';
+import type { Response } from 'express';
 import { EventsController } from './events.controller';
 import { EventsService } from './events.service';
 import { ListPublishedQueryDto } from './dto/list-published-query.dto';
@@ -50,9 +51,18 @@ describe('EventsController', () => {
     return { controller, service };
   }
 
+  function createResponse(): {
+    res: Response;
+    setHeader: ReturnType<typeof vi.fn>;
+  } {
+    const setHeader = vi.fn();
+    return { res: { setHeader } as unknown as Response, setHeader };
+  }
+
   it('repassa o objeto de query inteiro (limit/offset/cidade/modalidade) para o EventsService', async () => {
     const { controller, service } = createController();
-    service.getPublished.mockResolvedValue([]);
+    const { res } = createResponse();
+    service.getPublished.mockResolvedValue({ items: [], total: 0 });
     const query: ListPublishedQueryDto = {
       limit: 5,
       offset: 10,
@@ -60,17 +70,31 @@ describe('EventsController', () => {
       modalidade: 'Online',
     };
 
-    await controller.findPublished(query);
+    await controller.findPublished(query, res);
 
     expect(service.getPublished).toHaveBeenCalledWith(query);
   });
 
-  it('retorna o array resolvido pelo EventsService', async () => {
+  it('retorna só a lista de eventos no corpo (contrato preservado)', async () => {
     const { controller, service } = createController();
+    const { res } = createResponse();
     const dtos = [{ id: '1' }] as never;
-    service.getPublished.mockResolvedValue(dtos);
+    service.getPublished.mockResolvedValue({ items: dtos, total: 1 });
 
-    await expect(controller.findPublished({ offset: 0 })).resolves.toBe(dtos);
+    await expect(controller.findPublished({ offset: 0 }, res)).resolves.toBe(
+      dtos,
+    );
+  });
+
+  it('define o header X-Total-Count com o total real, não com o tamanho da página', async () => {
+    const { controller, service } = createController();
+    const { res, setHeader } = createResponse();
+    const dtos = [{ id: '1' }] as never;
+    service.getPublished.mockResolvedValue({ items: dtos, total: 663 });
+
+    await controller.findPublished({ offset: 0, limit: 1 }, res);
+
+    expect(setHeader).toHaveBeenCalledWith('X-Total-Count', '663');
   });
 
   it('repassa a query (limit/offset) para o EventsService.getUpcoming', async () => {
