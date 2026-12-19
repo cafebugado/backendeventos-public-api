@@ -84,5 +84,34 @@ describe('TagsService', () => {
         'evento-2': [{ id: 't2', nome: 'Frontend', cor: '#2563eb' }],
       });
     });
+
+    it('passa os IDs dos eventos informados para o repositório', async () => {
+      const { service, repo } = createService();
+
+      const ids = ['evento-1', 'evento-2'];
+
+      repo.findEventTagsMap.mockResolvedValue({
+        'evento-1': [buildTag({ id: 't1', nome: 'Backend' })],
+        'evento-2': [buildTag({ id: 't2', nome: 'Frontend' })],
+      });
+
+      const result = await service.getEventTagsMap(ids);
+
+      expect(repo.findEventTagsMap.mock.calls[0]).toEqual([ids]);
+
+      expect(result).toEqual({
+        'evento-1': [{ id: 't1', nome: 'Backend', cor: '#2563eb' }],
+        'evento-2': [{ id: 't2', nome: 'Frontend', cor: '#2563eb' }],
+      });
+    });
+
+    it('retorna objeto vazio sem consultar o repositório quando recebe array vazio de IDs', async () => {
+      const { service, repo } = createService();
+
+      const result = await service.getEventTagsMap([]);
+
+      expect(result).toEqual({});
+      expect(repo.findEventTagsMap.mock.calls).toHaveLength(0);
+    });
   });
 });

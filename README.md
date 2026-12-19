@@ -175,7 +175,7 @@ esperado), o banco local é antigo e as datas do seed já passaram: rode `npm ru
 | `GET` | `/events/upcoming` | Eventos publicados com data de hoje em diante (fuso de Brasília), ordenados por data e horário. Aceita `?limit=1-500` (default `500`) e `?offset`. DTO completo, igual ao de `/events/published`. Eventos com `data_evento` fora do formato `DD/MM/YYYY` são ignorados. Feito para a página `/eventos` do frontend buscar tudo em uma chamada. |
 | `GET` | `/events/:id/recommended` | Até `?limit=1-10` (default `3`) eventos publicados e futuros, excluindo o próprio, ordenados por `(tag em comum, mesma semana ISO, dias até o evento)`. DTO enxuto, igual ao de `/events/featured`. |
 | `GET` | `/tags` | Todas as tags, ordenadas por `nome` (`id, nome, cor`). |
-| `GET` | `/events/tags-map` | Objeto `{ [eventoId]: Tag[] }` só para eventos publicados — usado pela Home, `/eventos` e `/favoritos` do frontend pra não precisar de 1 chamada por evento. |
+| `GET` | `/events/tags-map` | Objeto `{ [eventoId]: Tag[] }` só para eventos publicados. Aceita `?ids=id1,id2,...` para filtrar pelos IDs dos eventos (máximo de 150). Sem `ids`, mantém o comportamento atual. Usado pela Home, `/eventos` e `/favoritos` do frontend. |
 | `GET` | `/contributors` | Todos os contribuidores, ordenados por `nome` (`id, nome, avatar_url, github_url, linkedin_url, portfolio_url`). Omite `github_username`/`created_at`/`updated_at` — existem na tabela, mas nenhum consumidor do frontend lê. |
 | `GET` | `/gallery/albums/public` | Até 100 álbuns de fotos (mais recentes primeiro), com as fotos em ordem e os nomes de evento, comunidade e autores já resolvidos. Nome e data de um evento que não está publicado saem como `null`. Nunca expõe ids de usuário nem o `storage_path` das fotos. |
 
