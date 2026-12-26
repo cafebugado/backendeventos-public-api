@@ -18,6 +18,8 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# O repositório só aceita actions do GitHub e as de uma lista. Por isso o pnpm é
+# instalado por comando; mantenha a versão igual à do packageManager.
 jobs:
   lint:
     name: lint
@@ -26,14 +28,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          cache: 'pnpm'
+
+      - name: Setup pnpm
+        run: npm install -g pnpm@12.30.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -65,14 +66,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          cache: 'pnpm'
+
+      - name: Setup pnpm
+        run: npm install -g pnpm@12.30.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -90,14 +90,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          cache: 'pnpm'
+
+      - name: Setup pnpm
+        run: npm install -g pnpm@12.30.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -128,14 +127,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          cache: 'pnpm'
+
+      - name: Setup pnpm
+        run: npm install -g pnpm@12.30.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -156,14 +154,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          cache: 'pnpm'
+
+      - name: Setup pnpm
+        run: npm install -g pnpm@12.30.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -187,14 +184,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          cache: 'pnpm'
+
+      - name: Setup pnpm
+        run: npm install -g pnpm@12.30.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -255,14 +251,13 @@ jobs:
           fetch-depth: 0 # precisa do histórico e das tags para calcular a versão
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          cache: 'pnpm'
+
+      - name: Setup pnpm
+        run: npm install -g pnpm@12.30.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
