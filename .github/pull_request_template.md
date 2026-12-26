@@ -23,11 +23,11 @@
 
 ## Checklist (Definition of Done)
 
-- [ ] `npm run lint:check` passa sem erros
-- [ ] `npm run build` passa sem erros
-- [ ] `npm run test:cov` passa e mantém a cobertura mínima dos módulos exigidos (events/tags/contributors/gallery)
-- [ ] `npm run test:e2e` passa
+- [ ] `pnpm lint:check` passa sem erros
+- [ ] `pnpm build` passa sem erros
+- [ ] `pnpm test:cov` passa e mantém a cobertura mínima dos módulos exigidos (events/tags/contributors/gallery)
+- [ ] `pnpm test:e2e` passa
 - [ ] Nenhum segredo, credencial ou `.env` real foi commitado
 - [ ] Mensagens de commit seguem Conventional Commits
-- [ ] Esta PR tem como base a branch `development` (ou é um `hotfix/*` indo direto para `production`)
+- [ ] Esta PR tem como base a branch `develop` (ou é um `hotfix/*` indo direto para `main`)
 - [ ] Documentação/comentários relevantes foram atualizados, se necessário

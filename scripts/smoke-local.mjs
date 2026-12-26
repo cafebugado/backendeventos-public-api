@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Smoke test contra a API rodando com o banco LOCAL (docker compose + seed).
 //
-//   npm run db:up && npm run start:dev   (em outro terminal)
-//   npm run test:smoke                   (BASE_URL=http://localhost:3000 por padrão)
+//   pnpm db:up && pnpm start:dev   (em outro terminal)
+//   pnpm test:smoke                   (BASE_URL=http://localhost:3000 por padrão)
 //
 // Complementa os testes do Vitest (que mockam o Prisma): aqui as queries rodam
 // num Postgres de verdade — inclusive o SQL cru de /events/upcoming — e as

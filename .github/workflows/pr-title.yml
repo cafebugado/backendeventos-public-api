@@ -1,6 +1,6 @@
 name: PR title
 
-# Os PRs entram em development por squash, então o TÍTULO do PR vira a
+# Os PRs entram na develop por squash, então o TÍTULO do PR vira a
 # mensagem do commit que o semantic-release analisa para calcular a versão.
 # O commitlint (Husky) só valida commits locais; este check valida o título.
 # Usa pull_request, não pull_request_target: o check só lê o título e não

@@ -1,8 +1,5 @@
 {
-  "branches": [
-    "production",
-    { "name": "development", "prerelease": "dev", "channel": "dev" }
-  ],
+  "branches": ["main"],
   "tagFormat": "v${version}",
   "plugins": [
     [

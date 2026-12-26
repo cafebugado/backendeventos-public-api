@@ -170,8 +170,8 @@ export const COLORS = {
 };
 
 /**
- * Como anunciar uma release no #api-github: pré-release (development) sai em
- * amarelo e sem ping; release estável (production) sai em roxo e marca o @Lead.
+ * Como anunciar uma release no #api-github: pré-release sai em
+ * amarelo e sem ping; release estável (main) sai em roxo e marca o @Lead.
  */
 export function releaseInfo(release) {
   const name = release.name || release.tag_name;
@@ -228,8 +228,9 @@ export function prStatus(pr, reviews = []) {
 export function prTagNames(pr, status, ci = null) {
   const out = [status];
   if (ci) out.push(ci);
-  if (pr.base?.ref === 'production') out.push('→ production');
-  else if (pr.base?.ref === 'development') out.push('→ development');
+  // Os nomes são os das tags já criadas no fórum do Discord.
+  if (pr.base?.ref === 'main') out.push('→ production');
+  else if (pr.base?.ref === 'develop') out.push('→ development');
   if (pr.head?.ref?.startsWith('hotfix/')) out.push('hotfix');
   if (pr.user?.login === 'dependabot[bot]') out.push('dependabot');
   return out.slice(0, 5);

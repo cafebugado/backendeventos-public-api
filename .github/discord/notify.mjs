@@ -35,7 +35,7 @@ const cfg = loadConfig();
 const hooks = loadWebhooks();
 const REPO = process.env.GITHUB_REPOSITORY;
 const AVATAR = 'https://github.githubassets.com/favicons/favicon.png';
-const BRANCHES = ['development', 'production'];
+const BRANCHES = ['develop', 'main'];
 
 const roleMention = (...keys) => keys.map((k) => `<@&${cfg.roles[k]}>`).join(' ');
 // NO_PINGS=1: mostra as menções sem notificar ninguém (testes e importações)
@@ -347,13 +347,13 @@ async function onDeploymentStatus(p) {
 
   const commit = await github(`/repos/${REPO}/commits/${dep.sha}`).catch(() => null);
   const branches = isProd
-    ? ['production']
+    ? ['main']
     : (await github(`/repos/${REPO}/commits/${dep.sha}/branches-where-head`).catch(() => [])).map((b) => b.name);
-  const branch = branches.includes('development') ? 'development' : branches[0] ?? null;
+  const branch = branches.includes('develop') ? 'develop' : branches[0] ?? null;
   const url = ds.environment_url || ds.target_url;
   const failed = state === 'failure' || state === 'error';
   const label = { in_progress: '⏳ em andamento', success: '✅ no ar', failure: '❌ falhou', error: '❌ erro' }[state];
-  const envName = isProd ? '🟢 Produção' : branch === 'development' ? '🟡 Desenvolvimento' : '🔍 Preview';
+  const envName = isProd ? '🟢 Produção' : branch === 'develop' ? '🟡 Desenvolvimento' : '🔍 Preview';
 
   const embed = {
     title: `${envName} · ${label}`,
@@ -377,7 +377,7 @@ async function onDeploymentStatus(p) {
       embeds: [embed],
       ...pings({ roles: ['lead', 'dev'] }),
     });
-  } else if (failed && branch === 'development') {
+  } else if (failed && branch === 'develop') {
     await webhook(hooks.alertas, { content: `🟡 Deploy de **desenvolvimento** falhou.`, username: 'GitHub · Alertas', avatar_url: AVATAR, embeds: [embed] });
   }
 
@@ -406,7 +406,7 @@ async function onPush(p) {
     embeds: [{
       title: `📦 ${p.commits.length} commit(s) em ${branch}`,
       url: p.compare,
-      color: branch === 'production' ? COLORS.green : COLORS.yellow,
+      color: branch === 'main' ? COLORS.green : COLORS.yellow,
       description: lines.join('\n'),
       footer: { text: `push por ${p.pusher?.name ?? p.sender.login}` },
       timestamp: p.head_commit?.timestamp,
