@@ -24,9 +24,9 @@ test('status do PR considera o último review de cada pessoa', () => {
 });
 
 test('tags do PR: base, hotfix e dependabot', () => {
-  const pr = { base: { ref: 'production' }, head: { ref: 'hotfix/x' }, user: { login: 'dependabot[bot]' } };
+  const pr = { base: { ref: 'main' }, head: { ref: 'hotfix/x' }, user: { login: 'dependabot[bot]' } };
   assert.deepEqual(prTagNames(pr, 'Aprovado', 'CI passou'), ['Aprovado', 'CI passou', '→ production', 'hotfix', 'dependabot']);
-  assert.deepEqual(prTagNames({ base: { ref: 'development' }, head: { ref: 'feat/a' }, user: { login: 'x' } }, 'Rascunho'), ['Rascunho', '→ development']);
+  assert.deepEqual(prTagNames({ base: { ref: 'develop' }, head: { ref: 'feat/a' }, user: { login: 'x' } }, 'Rascunho'), ['Rascunho', '→ development']);
 });
 
 test('menção só para quem está no mapa', () => {
@@ -46,7 +46,7 @@ test('formatação', () => {
 
 test('campo de embed nunca passa de 1024 caracteres', async () => {
   const { fitField } = await import('./lib.mjs');
-  const lines = Array.from({ length: 30 }, (_, i) => `[#${i}](https://github.com/cafebugado/backendeventos-public-api/pull/${i}) ${'x'.repeat(60)}`);
+  const lines = Array.from({ length: 30 }, (_, i) => `[#${i}](https://github.com/Comunidade-Cafe-Bugado/backendeventos-public-api/pull/${i}) ${'x'.repeat(60)}`);
   const out = fitField(lines);
   assert.ok(out.length <= 1024, `tamanho ${out.length}`);
   assert.match(out, /…e mais \d+/);

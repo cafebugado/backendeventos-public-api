@@ -1,6 +1,6 @@
 -- ============================================================================
 -- ARQUIVO GERADO — NÃO EDITAR À MÃO.
--- Fonte: prisma/schema.prisma. Para regenerar: npm run db:schema
+-- Fonte: prisma/schema.prisma. Para regenerar: pnpm db:schema
 -- O CI (job db-schema) falha se este arquivo não bater com o schema.prisma.
 -- ============================================================================
 

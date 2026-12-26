@@ -63,7 +63,7 @@ model Evento {
   /// DIVERGÊNCIA CONHECIDA (2026-11-13): no projeto Supabase novo, `created_at` e
   /// `updated_at` aceitam NULL no banco, mas aqui e no SQLAlchemy são obrigatórios.
   /// Mantidos NOT NULL de propósito: hoje há 0 nulos e a correção é devolver o
-  /// NOT NULL ao banco (issue cafebugado/eventosBackend#56). Quando ela for
+  /// NOT NULL ao banco (issue Comunidade-Cafe-Bugado/eventosBackend#56). Quando ela for
   /// aplicada, remova este aviso.
   created_at    DateTime      @default(now()) @db.Timestamptz(6)
   updated_at    DateTime      @default(now()) @db.Timestamptz(6)

@@ -2,13 +2,8 @@ name: "CodeQL"
 
 on:
   push:
-    branches:
-      - production
-      - development
+    branches: [main, develop]
   pull_request:
-    branches:
-      - production
-      - development
   schedule:
     # Toda segunda-feira às 03:30 UTC (00:30 em horário de Brasília padrão, sem DST)
     - cron: '30 3 * * 1'

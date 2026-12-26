@@ -4,9 +4,9 @@
 //   - a geração quebrar (ex.: preset incompatível com o gerador instalado);
 //   - faltar alguma seção configurada, ou aparecer uma seção que deveria ficar oculta.
 //
-//   npm run check:release-notes
+//   pnpm check:release-notes
 //
-// Por que existe: o job `release` só roda em push para development/production,
+// Por que existe: o job `release` só roda em push para a main,
 // nunca em PR. Uma atualização das ferramentas de release (ex.: o
 // conventional-changelog-conventionalcommits 10, que exige um gerador de notas
 // mais novo que o do semantic-release 25) passaria com o CI verde e só quebraria
@@ -53,7 +53,7 @@ try {
     commits,
     lastRelease: { gitTag: 'v0.0.0', version: '0.0.0' },
     nextRelease: { gitTag: 'v1.0.0', version: '1.0.0' },
-    options: { repositoryUrl: 'https://github.com/cafebugado/backendeventos-public-api.git' },
+    options: { repositoryUrl: 'https://github.com/Comunidade-Cafe-Bugado/backendeventos-public-api.git' },
     logger: { log() {}, error() {} },
   });
 } catch (error) {
