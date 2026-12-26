@@ -19,7 +19,7 @@ const prismaCli = require.resolve('prisma/build/index.js', { paths: [root] });
 
 const HEADER = `-- ============================================================================
 -- ARQUIVO GERADO — NÃO EDITAR À MÃO.
--- Fonte: prisma/schema.prisma. Para regenerar: npm run db:schema
+-- Fonte: prisma/schema.prisma. Para regenerar: pnpm db:schema
 -- O CI (job db-schema) falha se este arquivo não bater com o schema.prisma.
 -- ============================================================================
 
@@ -49,7 +49,7 @@ if (process.argv.includes('--check')) {
   if (current !== content) {
     console.error(
       '✖ docker/postgres/init/01-schema.sql está desatualizado em relação ao prisma/schema.prisma.\n' +
-        '  Rode `npm run db:schema` e faça commit do arquivo gerado.',
+        '  Rode `pnpm db:schema` e faça commit do arquivo gerado.',
     );
     process.exit(1);
   }

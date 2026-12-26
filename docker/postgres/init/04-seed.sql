@@ -5,7 +5,7 @@
 --
 -- As datas são RELATIVAS ao dia em que o banco é criado (current_date + N), para
 -- que /events/upcoming e /events/:id/recommended sempre tenham eventos futuros.
--- Se os eventos "vencerem" (banco criado há muito tempo), rode `npm run db:reset`.
+-- Se os eventos "vencerem" (banco criado há muito tempo), rode `pnpm db:reset`.
 --
 -- IDs fixos de propósito: dá para usar nos exemplos do CONTRIBUTING e em testes
 -- manuais (ex.: GET /events/11111111-1111-4111-8111-000000000001/recommended).

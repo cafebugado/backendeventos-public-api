@@ -1,0 +1,20 @@
+# Scripts de instalação liberados: só os que o Prisma e o SWC usam.
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@scarf/scarf': false
+  '@swc/core': true
+  prisma: true
+
+overrides:
+  # O semantic-release traz este plugin, que embute o npm inteiro. O projeto não
+  # publica pacote no npm (ver .releaserc.json), então ele fica de fora.
+  '@semantic-release/npm': '-'
+  # Correções de segurança que o Prisma 6.19.3 ainda não traz.
+  # Remover quando o projeto migrar para uma versão que já as inclua.
+  '@prisma/config>deepmerge-ts': ^8.0.0
+  '@prisma/config>effect': ^3.22.1
+  # O @nestjs/cli fixa a 11.0.9, que tem uma falha baixa. Remover quando ele atualizar.
+  '@nestjs/cli>minimatch': ^11.0.10
+  # Mantém a versão já usada pelo projeto, em vez de uma publicada há um dia.
+  '@isaacs/nonrecursive-glob-match': 1.1.0
